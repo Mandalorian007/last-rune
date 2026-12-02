@@ -1,6 +1,13 @@
 # Status board
 
-_Last updated: 2026-11-26 by PM_
+_Last updated: 2026-12-02 by PM_
+
+**Stormwatch game events (D-055, started 2026-12-02) 🟡:** finishing The Last Rune will drop a cosmetic into the Stormwatch wardrobe once the player links Discord. Three parts, building to one contract (`stormwatch/docs/game-events.md`):
+  - (1) The engine: a new `events` entry (player ID, durable outbox, sender; no network, per engine rule 4) and a new `@thunderclap-engine/stormwatch` package (hub HTTP calls, web Discord sign-in).
+  - (2) The hub: HTTP endpoints on Stormwatch's Convex backend, rules, a grants ledger, a Last Rune cosmetic and bot announcements.
+  - (3) The game: emits `run_started` and `run_completed`, and offers Link Discord.
+
+  (1) and (2) are building in parallel. (3) follows. Discord Activities are a later add-on. Deploying the hub needs the user: Discord OAuth redirect and Convex secrets.
 
 **v1.2.1 released 2026-11-26** (engine 2.0.4): the three 2026-11-18 fixes below (Codex portraits on WebKit, phone end-card links, iPad crash card after a background tab). Engine fixes for the local release-gate failures (particle depth collision no longer tunnels on slow frames, plus test fixes) are on engine `main` (13a74c3), not yet tagged as 2.0.5. Two full Mac runs each had about 5 parallel-load flakes, all different and all passing alone. Cutting with `--skip-checks` waits on the user. The game doesn't use depth collision, so 1.2.1 doesn't need 2.0.5. Housekeeping: merged engine worktrees and branches removed, stale `vite preview` stopped. Open with the user: the engine's CI `e2e` job (SwiftShader, no GPU on GitHub runners) has never passed. Engine `docs/releasing.md` explains why.
 
