@@ -2,7 +2,7 @@
 
 One page for turning on Stormwatch game events and Link Discord in The Last Rune 1.3, across three repos. It lists the steps in order and who does each. The detail lives in the linked docs; follow them, not memory.
 
-Repos: `~/repos/thunderclap-engine` (engine, npm packages), `~/repos/stormwatch` (hub on Convex, bot on Fly, local `master`), `~/repos/last-rune` (the game).
+Repos: `~/repos/thunderclap-engine` (engine, npm packages), `~/repos/stormwatch` (hub on Convex, bot as a local `npm start` for now, local `master`), `~/repos/last-rune` (the game).
 
 Until step 8, nothing a player sees changes: the shipped game has `STORMWATCH_HUB_URL = null`, so it shows no Stormwatch UI and makes no requests.
 
@@ -20,13 +20,15 @@ Follow `thunderclap-engine/docs/release-2.1.0-checklist.md` (on engine `main`; b
 
 Follow `stormwatch/docs/deploy.md` §9, "First hub deploy (bot already live)". Its step numbers are given in brackets. The bot keeps running throughout; the schema change is additive.
 
-6. **Back up and preflight** [§9.1–2]: Convex dashboard → Production → Backups → Backup Now. Then, on a clean `master`: `npm ci && npm run check && npm run hub:preflight` → `Preflight passed`.
-7. **Discord OAuth redirect** [§9.3]: Developer portal → your application → OAuth2 → Redirects → add exactly `https://<deployment>.convex.site/v1/link/discord/callback`.
+**Where it runs today:** the live data is in the Convex *development* deployment `opulent-cat-636` ("dev in prod", the user's choice of 2026-11-16). Wherever a step says Production, read `opulent-cat-636`; `<deployment>` is `opulent-cat-636`, so the hub URL is `https://opulent-cat-636.convex.site`. The live bot is a detached `npm start` on the user's Mac, in `~/repos/stormwatch`, started 2026-11-25. It doesn't run on Fly. See `stormwatch/docs/deploy.md`, "Where it runs today".
+
+6. **Back up and preflight** [§9.1–2]: Convex dashboard → `opulent-cat-636` (the deployment the live bot uses) → Backups → Backup Now. Then, on a clean `master`: `npm ci && npm run check && npm run hub:preflight` → `Preflight passed`.
+7. **Discord OAuth redirect** [§9.3]: Developer portal → your application → OAuth2 → Redirects → add exactly `https://opulent-cat-636.convex.site/v1/link/discord/callback`.
 8. **Convex env vars, except the switch** [§9.4]: set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (dashboard, not the shell) and `STORMWATCH_SESSION_SECRET` (`openssl rand -hex 32`; keep a copy in your password manager). **Not** `DISCORD_GUILD_ID` yet. Never set `HUB_ALLOW_LOCALHOST` on production.
-9. **Deploy the functions with the hub off** [§9.5]. **This is the production deploy; it goes ahead only on the user's explicit OK.** `CONVEX_DEPLOY_KEY=<key> npx convex deploy`, then `npm run hub:smoke -- https://<deployment>.convex.site --expect-disabled` → sign-in says `sw_error=hub_misconfigured`. Check the bot (`/sw-rank`, dashboard Logs).
+9. **Deploy the functions with the hub off** [§9.5]. **This deploys to `opulent-cat-636`, the deployment with the live data; it goes ahead only on the user's explicit OK.** `CONVEX_DEPLOY_KEY=<the dev: key in .env> npx convex deploy`, then `npm run hub:smoke -- https://opulent-cat-636.convex.site --expect-disabled` → sign-in says `sw_error=hub_misconfigured`. Check the bot (`/sw-rank`, dashboard Logs).
 10. **Turn the hub on, last** [§9.6]: set `DISCORD_GUILD_ID` = the ThunderClap server id. No redeploy needed.
-11. **Smoke** [§9.6]: `npm run hub:smoke -- https://<deployment>.convex.site` → all eight checks pass, and the redirect_uri it prints matches step 7 exactly.
-12. **Redeploy the bot on Fly** [§9.7]: Confirm where the live bot runs today. No image built from the repo before cbc1088 could start, so it is probably not on Fly from this repo. If it isn't on Fly, this step is a first Fly deploy (deploy.md §4), and the old copy must be stopped first, because two copies double every XP grant. Then `fly deploy --ha=false --app <fly-app>` (or the deploy workflow). A command-drift warning is expected until the next step.
+11. **Smoke** [§9.6]: `npm run hub:smoke -- https://opulent-cat-636.convex.site` → all eight checks pass, and the redirect_uri it prints matches step 7 exactly.
+12. **Restart the bot** [§9.7]: the live bot runs on the Mac, not on Fly, so this is a local restart, not a Fly deploy. Stop the running `npm start` in `~/repos/stormwatch`, then start it again from the deployed `master` under something that outlives the shell. Commands: `stormwatch/docs/deploy.md`, "Where it runs today" and §9 step 7. Never run two copies: two copies double every XP grant. A command-drift warning is expected until the next step. Moving the bot to Fly is optional and comes later.
 13. **Register `/sw-games`** [§9.8]: `npm run register-commands -- --dry-run`, then `npm run register-commands`, then `npm run check:drift` → `Commands in sync`.
 14. **Record the schema baseline** [§9.10]: `npm run hub:preflight -- --record` and commit `scripts/schema-baseline.json`.
 
@@ -35,7 +37,7 @@ The player-facing check in §9.9 (Link Discord in the real game, the cloak card)
 ## C. PM: ship The Last Rune 1.3
 
 15. **Finish `ws/stormwatch-real`.** In its worktree, follow `docs/workstreams/stormwatch.md` → "Finish after publish" (on that branch): confirm the three npm versions, `pnpm install` (lockfile names registry tarballs only, no `file:`), gates (`pnpm check`, `env -u NODE_ENV pnpm build`, the stormwatch, layout-fit and title e2e), commit the lockfile, merge to `main`.
-16. **Point the game at the hub** (PM decision, logged): set `STORMWATCH_HUB_URL` in `games/last-rune/stormwatch/config.ts` to `https://<deployment>.convex.site`, run `node scripts/desktop/connect.mjs` (writes `thunderclap.desktop.connect` in `package.json`; `connect.test.ts` in `pnpm check` fails if you skip it), commit both. The hub's `lastrune` manifest already allows `https://mandalorian007.github.io`; native origins such as `app://bundle` are always allowed for CORS.
+16. **Point the game at the hub** (PM decision, logged): set `STORMWATCH_HUB_URL` in `games/last-rune/stormwatch/config.ts` to `https://opulent-cat-636.convex.site`, run `node scripts/desktop/connect.mjs` (writes `thunderclap.desktop.connect` in `package.json`; `connect.test.ts` in `pnpm check` fails if you skip it), commit both. The hub's `lastrune` manifest already allows `https://mandalorian007.github.io`; native origins such as `app://bundle` are always allowed for CORS.
 17. **Verify as a player** (`stormwatch/docs/deploy.md` §9.9): on the Pages build, Link Discord → approve → back in the game linked; finish a run over a minute → the "Cloak of the Last Rune" card in the levels channel, the cloak in the wardrobe, `/sw-games` lists the game. On the desktop build, Link Discord opens the system browser and links by itself.
 18. **Release 1.3.0:** bump `package.json` to `1.3.0`, `pnpm check` and `pnpm build` green, push `main` (Pages deploys), CI and Pages green, tag `v1.3.0`, and publish the GitHub Release with the notes in [release/v1.3.md](release/v1.3.md). Update STATUS and PLAN.
 
@@ -44,6 +46,6 @@ The player-facing check in §9.9 (Link Discord in the real game, the cloak card)
 Detail: `stormwatch/docs/deploy.md` §9, "Turning the hub off, and rolling back".
 
 - **Hub kill switch (seconds, no redeploy):** `npx convex env remove DISCORD_GUILD_ID`, then `npm run hub:smoke -- … --expect-disabled`. Events get a retryable `503`, so games keep their outboxes and lose nothing; sign-in fails closed with a plain "couldn't link" toast in the game; the bot stops announcing; every other bot feature is unaffected. To also refuse existing sessions, remove `STORMWATCH_SESSION_SECRET` (restoring the same value later brings them back). Switch back on by setting `DISCORD_GUILD_ID` again and running `hub:smoke`.
-- **Hub code:** prefer the kill switch plus a fix. If you must run old functions, keep the current `convex/schema.ts`. Roll the bot back with `fly releases --image` / `fly deploy --image …`, after the functions. Bad data: restore the step 6 backup.
+- **Hub code:** prefer the kill switch plus a fix. If you must run old functions, keep the current `convex/schema.ts`. Roll the bot back by restarting the local process from the old commit, after the functions (on Fly later: `fly deploy --image …`). Bad data: restore the step 6 backup.
 - **Game:** set `STORMWATCH_HUB_URL` back to `null`, run `node scripts/desktop/connect.mjs`, push. Pages redeploys a build with no Stormwatch UI and no requests. Players' queued events stay in their browsers.
 - **npm:** published versions can't be replaced. Ship a fix as a patch version, or `npm deprecate` a bad one; the game pins by range in `package.json`.
