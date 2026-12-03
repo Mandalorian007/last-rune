@@ -436,10 +436,10 @@ test.describe('phone', () => {
     await page.touchscreen.tap(s.x, s.y);
     await page.waitForFunction(() => !!(window as G).__altarView?.held);
     await page.setViewportSize({ width: LANDSCAPE.height, height: LANDSCAPE.width });
-    await expect(page.getByText('Turn your phone sideways')).toBeVisible();
+    await expect(page.getByText('Turn your device sideways')).toBeVisible();
     await shot(page, 'phone-portrait-holding');
     await page.setViewportSize(LANDSCAPE);
-    await expect(page.getByText('Turn your phone sideways')).toBeHidden();
+    await expect(page.getByText('Turn your device sideways')).toBeHidden();
     await waitFrames(page, 10);
     expect(await held(page)).toBe(true);
     g = await geometry(page);
