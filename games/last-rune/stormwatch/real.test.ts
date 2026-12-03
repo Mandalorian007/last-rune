@@ -378,7 +378,7 @@ describe('real Stormwatch client', () => {
       const state = { done: false };
       const pid = playerIn(storage);
       const route: Route = (call) => {
-        if (call.path === '/v1/players/' + pid + '/pending') {
+        if (call.path === `/v1/players/${pid}/pending`) {
           return json(200, { grants: [grant({ claimed: false })] });
         }
         if (call.path === '/v1/link/discord/begin') {
@@ -428,6 +428,8 @@ describe('real Stormwatch client', () => {
       });
       await client.pending(); // the cloak is waiting
       const signIn = await client.beginBrowserSignIn();
+      // The desktop shell can't close the system browser: the game says to close it.
+      expect(signIn.closesBrowser).toBe(false);
       const begin = calls.calls.find((c) => c.path === '/v1/link/discord/begin')!;
       expect(begin.body).toMatchObject({ game_id: 'lastrune', player_id: playerIn(storage) });
       expect(signIn.open()).toBe('opened');
@@ -447,6 +449,18 @@ describe('real Stormwatch client', () => {
       expect(client.session()).toEqual({ name: 'Tinker' });
       await vi.advanceTimersByTimeAsync(0);
       expect(got).toEqual([{ grants: [grant()], mode: 'catchup' }]);
+    });
+
+    it('closesBrowser passes through from the package: true on a host with closeExternal (iOS app)', async () => {
+      const storage = new MemoryStorage();
+      const hub = browserHub(storage);
+      const { client } = setup(hub.route, {
+        storage,
+        host: { ...electron(), kind: 'capacitor' as const, closeExternal: vi.fn() },
+      });
+      const signIn = await client.beginBrowserSignIn();
+      expect(signIn.closesBrowser).toBe(true);
+      signIn.cancel();
     });
 
     it('cancel stops asking and answers cancelled; nothing links', async () => {

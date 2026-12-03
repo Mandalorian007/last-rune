@@ -246,6 +246,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     const title = h('p', { class: 'lr-sw-wait-title' }, SW_COPY.waitStarting);
     const hint = h('p', { class: 'lr-sw-wait-hint' }, SW_COPY.waitHint);
     hint.hidden = true;
+    const closeLine = h('p', { class: 'lr-sw-wait-close' }, SW_COPY.waitClose);
+    closeLine.hidden = true;
     const cancel = button(SW_COPY.cancel, () => handle.close('programmatic'), {
       className: 'lr-sw-wait-cancel',
     });
@@ -256,6 +258,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
       h('div', { class: 'lr-sw-wait-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
       title,
       hint,
+      closeLine,
       row,
     );
     const handle = ui.stack.push({
@@ -273,6 +276,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
       title.textContent = SW_COPY.waitTitle;
       hint.textContent = SW_COPY.waitHint;
       hint.hidden = false;
+      // A browser that can't close by itself: say how to get back once Discord is done.
+      closeLine.hidden = !signIn || signIn.closesBrowser;
       content.dataset.state = 'waiting';
     };
     const attach = (b: BrowserSignIn) => {

@@ -398,6 +398,7 @@ const CSS = /* css */ `
 .tc-overlay .lr-sw-wait p { margin: 0; }
 .tc-overlay .lr-sw-wait .lr-sw-wait-title { font-size: 30px; color: var(--tc-color-text); }
 .tc-overlay .lr-sw-wait .lr-sw-wait-hint { font-size: 24px; opacity: 0.85; margin-top: 10px; }
+.tc-overlay .lr-sw-wait .lr-sw-wait-close { font-size: 24px; opacity: 0.85; margin-top: 6px; }
 .tc-overlay .lr-sw-wait-dots { display: flex; gap: 10px; margin-bottom: 18px; }
 .tc-overlay .lr-sw-wait-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--tc-color-accent); opacity: 0.25; animation: lr-sw-dot 1.4s ease-in-out infinite; }
 .tc-overlay .lr-sw-wait-dots i:nth-child(2) { animation-delay: 0.2s; }

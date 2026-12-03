@@ -67,6 +67,12 @@ export interface BrowserSignIn {
   wait(): Promise<SignInResult>;
   /** Stops waiting; `wait()` answers `error` `cancelled`. */
   cancel(): void;
+  /**
+   * True when the browser closes by itself after the player signs in (Capacitor's sheet on iOS).
+   * False on Android, the desktop shell and installed PWAs: the game tells the player to close
+   * the browser and come back once Discord says they are signed in.
+   */
+  readonly closesBrowser: boolean;
 }
 
 /** The `lastrune.*` event types the game emits (facts, D-055 rule 5). */

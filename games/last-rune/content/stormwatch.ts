@@ -46,6 +46,8 @@ export const SW_COPY = {
   waitStarting: 'Opening your browser…',
   waitTitle: 'Finish signing in in your browser…',
   waitHint: 'Sign in with Discord there. This links by itself once you’re done.',
+  /** Under the hint when the browser can't close by itself (desktop, Android, installed PWA). */
+  waitClose: 'When Discord says you’re signed in, close the browser to come back.',
   /** The browser didn't open (a web page outside a tap): the player opens it from here. */
   waitBlocked: 'Your browser didn’t open. Use the button to open Discord sign-in.',
   waitOpen: 'Open sign-in',

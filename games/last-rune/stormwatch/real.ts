@@ -54,11 +54,12 @@ type RunEvents = Record<RunEventType, Record<string, unknown>>;
 export interface RealClientOptions {
   readonly hubUrl: string;
   /**
-   * The game's host: its storage, and for the browser sign-in its `kind`, `openExternal` and
-   * `lifecycle` (the Electron host on desktop). Default `defaultHost()`.
+   * The game's host: its storage, and for the browser sign-in its `kind`, `openExternal`,
+   * `closeExternal` (iOS app only) and `lifecycle` (the Electron host on desktop). Default
+   * `defaultHost()`.
    */
   readonly host?: Pick<Host, 'storage'> &
-    Partial<Pick<Host, 'kind' | 'openExternal' | 'lifecycle'>>;
+    Partial<Pick<Host, 'kind' | 'openExternal' | 'closeExternal' | 'lifecycle'>>;
   /** Tests pass these; the game takes the defaults (page fetch, localStorage, window, Date.now). */
   readonly fetch?: FetchLike;
   readonly storage?: StorageLike | null;
@@ -204,6 +205,7 @@ export function createRealClient(opts: RealClientOptions): RealClient {
         return outcome;
       },
       cancel: () => b.cancel(),
+      closesBrowser: b.closesBrowser,
     };
   };
 

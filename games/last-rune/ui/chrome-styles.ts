@@ -86,6 +86,7 @@ ${C} .lr-sw-toast { gap: 8px; }
 ${C} .lr-sw-toast .tc-button { min-height: 32px; font-size: 12.5px; padding: 0 10px; }
 ${C} .lr-sw-wait .lr-sw-wait-title { font-size: 16px; }
 ${C} .lr-sw-wait .lr-sw-wait-hint { font-size: 13.5px; margin-top: 6px; }
+${C} .lr-sw-wait .lr-sw-wait-close { font-size: 13.5px; margin-top: 4px; }
 ${C} .lr-sw-wait-dots { gap: 6px; margin-bottom: 10px; }
 ${C} .lr-sw-wait-dots i { width: 8px; height: 8px; }
 /* Phones on their side, title: toasts under the subtitle, not over the name (styles.ts), and

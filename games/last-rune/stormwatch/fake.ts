@@ -208,6 +208,8 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
       },
       wait: () => result,
       cancel: () => done({ status: 'error', code: 'cancelled' }),
+      // `sw_closes_browser=1`: the iOS app, whose in-app browser closes by itself.
+      closesBrowser: q.get('sw_closes_browser') === '1',
     };
   };
 

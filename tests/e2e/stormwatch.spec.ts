@@ -384,6 +384,11 @@ test.describe('desktop app: sign-in in the system browser', () => {
       'Finish signing in in your browser…',
     );
     await expect(panel(page)).toContainText('This links by itself once you’re done.');
+    // The desktop browser doesn't close by itself: say how to come back.
+    await expect(panel(page).locator('.lr-sw-wait-close')).toBeVisible();
+    await expect(panel(page).locator('.lr-sw-wait-close')).toHaveText(
+      'When Discord says you’re signed in, close the browser to come back.',
+    );
     await expect(panel(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expect(page.getByRole('dialog', { name: 'Link Discord' })).toHaveCount(1);
     expect(await browserState(page)).toEqual({ status: 'waiting', opened: 1 });
@@ -401,6 +406,22 @@ test.describe('desktop app: sign-in in the system browser', () => {
     expect(page.url()).toBe(url);
     await expect(page.locator('.lr-sw-settings')).toContainText('Linked as Tinker.');
     expect(await browserState(page)).toBeNull();
+    expect(problems).toEqual([]);
+  });
+
+  test('a browser that closes by itself (the iOS app): no "close the browser" line', async ({
+    page,
+  }) => {
+    const problems = trackProblems(page);
+    await boot(page, '&sw_method=browser&sw_closes_browser=1');
+    await startLink(page);
+    await expect(panel(page)).toHaveAttribute('data-state', 'waiting');
+    await expect(panel(page)).toContainText('This links by itself once you’re done.');
+    await expect(panel(page)).not.toContainText('close the browser');
+    await expect(panel(page).locator('.lr-sw-wait-close')).toBeHidden();
+    await finishInBrowser(page, { status: 'linked' });
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator('.lr-sw-settings')).toContainText('Linked as Tinker.');
     expect(problems).toEqual([]);
   });
 
@@ -557,23 +578,30 @@ for (const d of DEVICES) {
       await expect(wait).toHaveAttribute('data-state', 'blocked');
       // Whole on screen, and its buttons (the same game buttons as every confirm's) drawn at
       // least the 44 px touch target (D-039; ui/chrome-styles.ts touch targets).
-      const out = await page.evaluate(() => {
-        const vw = innerWidth;
-        const vh = innerHeight;
-        const bad: string[] = [];
-        for (const e of document.querySelectorAll<HTMLElement>(
-          '.lr-sw-wait button, .lr-sw-wait-title, .lr-sw-wait-hint',
-        )) {
-          const r = e.getBoundingClientRect();
-          if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
-            bad.push(`outside: ${e.className}`);
-          if (e.tagName === 'BUTTON' && r.height < 43.5)
-            bad.push(`small: ${e.className} ${r.height.toFixed(1)}`);
-        }
-        return bad;
-      });
-      expect(out).toEqual([]);
+      const offScreen = () =>
+        page.evaluate(() => {
+          const vw = innerWidth;
+          const vh = innerHeight;
+          const bad: string[] = [];
+          for (const e of document.querySelectorAll<HTMLElement>(
+            '.lr-sw-wait button, .lr-sw-wait-title, .lr-sw-wait-hint, .lr-sw-wait-close:not([hidden])',
+          )) {
+            const r = e.getBoundingClientRect();
+            if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+              bad.push(`outside: ${e.className}`);
+            if (e.tagName === 'BUTTON' && r.height < 43.5)
+              bad.push(`small: ${e.className} ${r.height.toFixed(1)}`);
+          }
+          return bad;
+        });
+      expect(await offScreen()).toEqual([]);
       await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-browser-blocked.png` });
+      // Opened from the panel: waiting, with the "close the browser" line on screen too.
+      await wait.getByRole('button', { name: 'Open sign-in' }).click();
+      await expect(wait).toHaveAttribute('data-state', 'waiting');
+      await expect(wait.locator('.lr-sw-wait-close')).toBeVisible();
+      expect(await offScreen()).toEqual([]);
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-browser-waiting.png` });
     });
 
     test(`the end card line and Settings' Discord section fit (${d.viewport.width}×${d.viewport.height})`, async ({
