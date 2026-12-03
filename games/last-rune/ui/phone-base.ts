@@ -38,8 +38,14 @@ const FRAME_LAYERS = ':is([data-layer="hud"], [data-layer="captions"])';
 export const P = `${PR} > ${FRAME_LAYERS}`;
 /** `P`, with `cond` on the overlay root (e.g. `:has(.lr-ending)`, which may be in another layer). */
 export const ph = (cond: string) => `${PR}${cond} > ${FRAME_LAYERS}`;
-/** Un-rewritten: what `cpx` means on a phone. */
-export const PHONE_ROOT_CSS = `${PR} { ${CSS_PX}: 1px; }\n`;
+/** A tablet whose last input was a finger (no hover): the hall labels its doors as on a phone. */
+export const TR = '.tc-overlay[data-form-factor="tablet"][data-touch]:not(#lr-none)';
+/** The frame's layers on a touch tablet, ranked like `P`. */
+export const TP = `${TR} > ${FRAME_LAYERS}`;
+/** The hall's door labels: their `cpx` sizes mean CSS px on a touch tablet too. */
+const TABLET_LABELS = ':is(.lr-doors, .lr-hall-next, .lr-hall-next-tag)';
+/** Un-rewritten: what `cpx` means on a phone (and in a touch tablet's door labels). */
+export const PHONE_ROOT_CSS = `${PR} { ${CSS_PX}: 1px; }\n${TR} ${TABLET_LABELS} { ${CSS_PX}: 1px; }\n`;
 /** Touch root selector, same rank. */
 export const T = '.tc-overlay[data-touch]:not(#lr-none)';
 /** The visible band's top and bottom edges when the art fills the width (D-040; 0 otherwise). */

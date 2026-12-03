@@ -110,7 +110,7 @@ const ROTATE_LINES: Record<string, string> = {
 
 /** The rotate card's words (game copy) and the game's colours for it. */
 const ROTATE = {
-  title: 'Turn your phone sideways',
+  title: 'Turn your device sideways',
   note: { tag: 'FUSE', text: 'Sideways, visitor. The building was. Regulation 1.' },
   colors: {
     background: 'radial-gradient(circle at 50% 40%, #1d1530, #07050c 75%)',

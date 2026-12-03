@@ -25,7 +25,7 @@ ${P} .lr-journal .lr-j-slip { line-height: 1; padding: 0 ${cpx(4)} 0 ${cpx(6)}; 
 ${P} .lr-journal .lr-j-slip[data-blank] { font-size: ${tpx(11)}; letter-spacing: 0; border-width: 1px; }
 ${P} .lr-j-slip b, ${P} .lr-j-slip[data-blank] b { font-size: ${tpx(11.5)}; }
 ${P} .lr-j-slip .lr-j-new { font-size: ${tpx(11)}; letter-spacing: 0.5px; padding: 0 ${cpx(4)}; border-radius: ${cpx(6)}; line-height: 1.1; }
-${P} .lr-j-head h1 { font-size: ${tpx(16)}; letter-spacing: 1px; }
+${P} .lr-j-head h1 { font-size: ${tpx(16)}; letter-spacing: 1px; line-height: 1.2; }
 ${P} .lr-j-head p { font-size: ${tpx(11)}; letter-spacing: 0.5px; margin: 0; }
 ${P} .lr-journal .lr-j-slip::before { display: none; }
 ${P} .lr-j-slip b { min-width: 1.4em; }
@@ -36,6 +36,11 @@ ${P} .lr-j-plate { font-size: var(--tc-text-min); padding: 0 ${cpx(10)}; }
 .tc-overlay:not([data-phone]):not([data-form-factor^="phone"]) .lr-j-more { display: none; }
 ${P} .lr-j-stack {
   position: absolute; left: 28px; top: 150px; width: 470px; height: 800px; box-sizing: border-box;
+  /* Under the head ("Journal", "2 of 16 pages · 2 new"), however short the screen: at 270 CSS px
+     tall the head's two lines run past 150 design px and the first row covered the count. The
+     foot stays at 950. */
+  top: max(150px, calc(34px + ${tpx(16 * 1.2 + 12 * 1.25)} + ${cpx(4)}));
+  height: auto; bottom: 130px;
   display: flex; flex-direction: column; gap: ${cpx(4)}; overflow-y: auto; overscroll-behavior: contain;
   pointer-events: auto; scrollbar-width: none; padding: ${cpx(2)} ${cpx(2)} ${cpx(2)} 0;
 }
@@ -87,7 +92,7 @@ ${P} .lr-j-folio { display: flex; justify-content: center; white-space: nowrap; 
 ${P} .lr-j-folio[hidden] { display: none; }
 ${P} .lr-journal .lr-j-turn[aria-label="Previous page"] { transform: translate(calc(-26px - ${cpx(54)}), ${cpx(-4)}); }
 ${P} .lr-journal .lr-j-turn[aria-label="Next page"] { left: auto !important; right: calc(-1 * var(--tc-bar, 0px)); transform: translateY(${cpx(-4)}); }
-${P} .lr-j-head p { font-size: ${tpx(12)}; }
+${P} .lr-j-head p { font-size: ${tpx(12)}; line-height: 1.25; }
 
 /* Journal (mobile-7-ending): the page arrows sit on the book's outer bottom corners, centred
    on the leaves' outer edges (design px 669 and 1835, 44 above the leaves' foot), so they read
