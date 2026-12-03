@@ -21,6 +21,8 @@ type G = any;
 test.setTimeout(240_000);
 
 const FAKE_KEY = 'thunderclap:last-rune:sw-fake';
+/** ui/stormwatch-ui.ts NOTE_KEY: when the "reward waiting" note last showed, for what. */
+const NOTE_KEY = 'thunderclap:last-rune:sw-noted';
 
 async function boot(page: Page, query: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -152,13 +154,12 @@ test.describe('desktop', () => {
     await page.waitForFunction(() => (window as G).__game?.flow.state === 'title', null, {
       timeout: 30_000,
     });
-    // Back: linked, and the reward that was waiting is claimed.
-    await expect(page.locator('.tc-toast', { hasText: 'Discord linked as Tinker.' })).toBeVisible();
-    await expect(
-      page.locator('.tc-toast', {
-        hasText: 'Cloak of the Last Rune added to your Stormwatch wardrobe.',
-      }),
-    ).toBeVisible();
+    // Back: linked, and the reward that was waiting is claimed, said in one toast, not two.
+    await expect(page.locator('.tc-toast')).toHaveText(
+      'Discord linked as Tinker. Cloak of the Last Rune added to your Stormwatch wardrobe.',
+    );
+    await waitFrames(page, 30);
+    await expect(page.locator('.tc-toast')).toHaveCount(1);
     expect(page.url()).not.toContain('sw_session');
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-linked-toasts.png' });
     expect((await fakeState(page)).owned).toHaveLength(1);
@@ -195,12 +196,55 @@ test.describe('desktop', () => {
     await openDiscordSettings(page);
     await expect(sec).toContainText('Linked as Tinker.');
     await expect(sec).not.toContainText('waiting');
+    // What Unlink does is said before it is pressed.
+    await expect(sec.locator('.lr-sw-unlink-note')).toHaveText(
+      'Unlink stops new rewards going to this Discord account. Rewards you have stay.',
+    );
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-linked.png' });
     // Unlink: back to the Link button, with a plain toast.
     await sec.getByRole('button', { name: 'Unlink' }).click();
     await expect(page.locator('.tc-toast', { hasText: 'Discord unlinked.' })).toBeVisible();
     await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeVisible();
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-unlinked.png' });
+  });
+
+  test('the reward note: not on every visit; again for something new, or after 3 days', async ({
+    page,
+  }) => {
+    const note = page.locator('.tc-toast', { hasText: 'You have a Stormwatch reward waiting.' });
+    await boot(page, '&sw_pending=1');
+    await expect(note).toBeVisible();
+    const seen = await page.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k) ?? 'null'),
+      NOTE_KEY,
+    );
+    expect(seen.ids).toHaveLength(1);
+    // The next visit, same reward: quiet.
+    await page.reload();
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await waitFrames(page, 40);
+    await expect(note).toHaveCount(0);
+    // Three days on: said once more.
+    await page.evaluate((k) => {
+      const v = JSON.parse(localStorage.getItem(k)!);
+      localStorage.setItem(k, JSON.stringify({ ...v, at: v.at - 3 * 24 * 3600_000 }));
+    }, NOTE_KEY);
+    await page.reload();
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(note).toBeVisible();
+    await page.reload();
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await waitFrames(page, 40);
+    await expect(note).toHaveCount(0);
+    // Something new waiting: said at once.
+    await page.evaluate((k) => {
+      const st = JSON.parse(localStorage.getItem(k)!);
+      st.pending.push({ ...st.pending[0], grant_id: 'new-one', title: 'Steady Hands' });
+      localStorage.setItem(k, JSON.stringify(st));
+    }, FAKE_KEY);
+    await page.reload();
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(note).toBeVisible();
   });
 
   test('linked at the finish: the card names the reward; no note ever shows', async ({ page }) => {
@@ -256,7 +300,9 @@ test.describe('desktop', () => {
   });
 
   test('a sign-in that comes back with an error says so plainly', async ({ page }) => {
-    await boot(page, '&sw_fail=access_denied');
+    await boot(page, '&sw_pending=1&sw_fail=access_denied');
+    // Forget that the note was shown, so only the error decides whether it shows on return.
+    await page.evaluate((k) => localStorage.removeItem(k), NOTE_KEY);
     await openDiscordSettings(page);
     await page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }).click();
     await Promise.all([
@@ -267,6 +313,10 @@ test.describe('desktop', () => {
     await expect(
       page.locator('.tc-toast', { hasText: 'Discord sign-in was cancelled. Nothing changed.' }),
     ).toBeVisible();
+    // The player just said no: the "reward waiting" note doesn't ask again right under it.
+    await waitFrames(page, 40);
+    await expect(page.locator('.tc-toast', { hasText: 'reward waiting' })).toHaveCount(0);
+    await expect(page.locator('.tc-toast')).toHaveCount(1);
     expect(page.url()).not.toContain('sw_error');
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-error.png' });
     // Other codes read as a temporary failure.
@@ -398,6 +448,40 @@ for (const d of DEVICES) {
       await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeInViewport();
       await expect(sec).toContainText('waiting in Stormwatch');
       await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-settings.png` });
+
+      // Link from here: back on the title, one toast says both things.
+      await sec.getByRole('button', { name: 'Link Discord' }).click();
+      await Promise.all([
+        page.waitForEvent('load'),
+        page.getByRole('button', { name: 'Go to Discord' }).click(),
+      ]);
+      await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+      const linked = page.locator('.tc-toast', { hasText: 'Discord linked as Tinker.' });
+      await expect(linked).toContainText(
+        '2 wardrobe pieces and 4 achievements added to Stormwatch.',
+      );
+      await expect(page.locator('.tc-toast')).toHaveCount(1);
+      await expect(linked).toBeInViewport({ ratio: 1 });
+      // On phones the title toast wraps short of the menu, so Continue stays clear.
+      if (d.mobile) {
+        const clear = await page.evaluate(() => {
+          const t = document.querySelector('.tc-toast')!.getBoundingClientRect();
+          return [...document.querySelectorAll('.lr-title-menu button')].every((b) => {
+            const r = b.getBoundingClientRect();
+            return t.right <= r.left || t.left >= r.right || t.bottom <= r.top || t.top >= r.bottom;
+          });
+        });
+        expect(clear).toBe(true);
+      }
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-linked-toast.png` });
+      await page.evaluate(() => (window as G).__game.ui.toasts.clear());
+      // Linked Settings: the name, Unlink, and what Unlink does, all on screen.
+      await openDiscordSettings(page);
+      await expect(sec.getByRole('button', { name: 'Unlink' })).toBeInViewport({ ratio: 1 });
+      await expect(sec.locator('.lr-sw-unlink-note')).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: `docs/design/screens/local/sw-${d.name}-settings-linked.png`,
+      });
     });
   });
 }

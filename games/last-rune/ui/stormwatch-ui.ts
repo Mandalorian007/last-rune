@@ -7,7 +7,8 @@
  * "you'll come straight back" confirm; and during the ending no toast covers the scene: rewards
  * land on the end card instead.
  */
-import { button, h, type Overlay } from '@thunderclap-engine/engine/ui';
+import type { StorageLike } from '@thunderclap-engine/engine/save';
+import { button, h, type Overlay, type ToastHandle } from '@thunderclap-engine/engine/ui';
 import { rewardsLine, SW_COPY } from '../content/stormwatch';
 import type { Grant, StormwatchClient } from '../stormwatch';
 
@@ -18,6 +19,13 @@ export interface StormwatchUiDeps {
   readonly flush: () => void;
   /** The flow state (`title`, `ending`, …): no toasts over the ending. */
   readonly scene: () => string;
+  /**
+   * Where the "reward waiting" note remembers it was shown (`host.storage.open()`); null when
+   * storage is blocked, and the note then shows once per page load as before.
+   */
+  readonly storage?: Pick<StorageLike, 'getItem' | 'setItem'> | null;
+  /** Clock for the note's "again after 3 days" (tests). Default `Date.now`. */
+  readonly now?: () => number;
 }
 
 export interface StormwatchUi {
@@ -48,12 +56,51 @@ export const summarise = (grants: readonly Grant[]) => ({
 /** More grants than this arriving together toast as one summary line. */
 const TOAST_EACH_MAX = 2;
 
+/** Where the "reward waiting" note records what it last showed, and when. */
+export const NOTE_KEY = 'thunderclap:last-rune:sw-noted';
+/** The same waiting rewards are mentioned again after this long. */
+export const NOTE_AGAIN_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** What the note last told the player: the waiting grant ids, and when (Unix ms). */
+export interface NoteSeen {
+  readonly ids: readonly string[];
+  readonly at: number;
+}
+
+/**
+ * Whether the "reward waiting" note is due: never shown, something new is waiting since, or
+ * the last showing was at least `NOTE_AGAIN_MS` ago. Pure.
+ */
+export function noteDue(seen: NoteSeen | null, ids: readonly string[], now: number): boolean {
+  if (!seen) return true;
+  const known = new Set(seen.ids);
+  if (ids.some((id) => !known.has(id))) return true;
+  return now - seen.at >= NOTE_AGAIN_MS;
+}
+
+/** Parses a stored `NoteSeen`; anything malformed counts as never shown. */
+export function parseNoteSeen(raw: string | null): NoteSeen | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<NoteSeen>;
+    if (!Array.isArray(v.ids) || typeof v.at !== 'number') return null;
+    return { ids: v.ids.filter((x): x is string => typeof x === 'string'), at: v.at };
+  } catch {
+    return null;
+  }
+}
+
 export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
   const { client, ui } = deps;
+  const storage = deps.storage ?? null;
+  const now = deps.now ?? Date.now;
   /** Grants that came back this session, newest last. */
   const received: Grant[] = [];
   let waiting: readonly Grant[] = [];
   let noted = false;
+  /** True while `completeSignIn` runs: a claim then belongs to the linked toast. */
+  let linking = false;
+  const pendingLinkClaims: Grant[] = [];
   /** Live views (end card, settings) re-render on any change. */
   const views = new Set<() => void>();
   const refresh = () => {
@@ -64,15 +111,48 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
   const toast = (text: string, tone: 'info' | 'success' | 'warn', duration: number) =>
     ui.toasts.show(h('span', { class: 'lr-sw-toast' }, text), { tone, duration });
 
+  const rewardText = (g: Grant) =>
+    g.kind === 'item' ? SW_COPY.added(g.title) : SW_COPY.achievement(g.title);
+
   const linkButton = (cls = '') =>
     button(SW_COPY.link, () => link(), {
       className: `lr-sw-link${cls ? ` ${cls}` : ''}`,
     });
 
-  /** The calm note for an unlinked player with a reward waiting: once a session, never over the ending. */
+  /** The linked toast while it is up, so a claim that follows can join it (one toast, not two). */
+  let linkedToast: { name: string; handle: ToastHandle | null; claimed: Grant[] } | null = null;
+
+  /** "Discord linked as X." plus what the link claimed, as one toast. */
+  const showLinked = () => {
+    if (!linkedToast) return;
+    linkedToast.handle?.dismiss();
+    const got = rewardsLine(summarise(linkedToast.claimed), false);
+    const text = SW_COPY.linkedToast(linkedToast.name) + (got ? ` ${got}` : '');
+    linkedToast.handle = toast(text, 'success', got ? 8000 : 6000);
+  };
+
+  const readSeen = (): NoteSeen | null => {
+    try {
+      return parseNoteSeen(storage?.getItem(NOTE_KEY) ?? null);
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * The calm note for an unlinked player with a reward waiting: never over the ending, once a
+   * session, and across visits only when something new is waiting or every `NOTE_AGAIN_MS`.
+   */
   const note = () => {
     if (noted || client.session() || waiting.length === 0 || deps.scene() === 'ending') return;
+    const ids = waiting.map((g) => g.grant_id);
+    if (!noteDue(readSeen(), ids, now())) return;
     noted = true;
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify({ ids, at: now() } satisfies NoteSeen));
+    } catch {
+      // Storage full or blocked: the note may show again next visit, which is harmless.
+    }
     const go = button(SW_COPY.link, () => link(), { className: 'lr-sw-toast-link' });
     ui.toasts.show(h('span', { class: 'lr-sw-toast' }, h('span', null, SW_COPY.waitingNote), go), {
       tone: 'info',
@@ -89,16 +169,16 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     refresh();
     if (deps.scene() === 'ending') return;
     const claimed = grants.filter((g) => g.claimed);
-    if (claimed.length > TOAST_EACH_MAX) {
+    // Claimed by the sign-in that just came back: said in the linked toast, not a second one.
+    if (claimed.length && linking) {
+      pendingLinkClaims.push(...claimed);
+    } else if (claimed.length && linkedToast?.handle?.element.isConnected) {
+      linkedToast.claimed.push(...claimed);
+      showLinked();
+    } else if (claimed.length > TOAST_EACH_MAX) {
       toast(rewardsLine(summarise(claimed), false) ?? '', 'success', 8000);
     } else {
-      for (const g of claimed) {
-        toast(
-          g.kind === 'item' ? SW_COPY.added(g.title) : SW_COPY.achievement(g.title),
-          'success',
-          7000,
-        );
-      }
+      for (const g of claimed) toast(rewardText(g), 'success', 7000);
     }
     if (unclaimed.length) note();
   });
@@ -131,12 +211,20 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
 
   async function boot(): Promise<void> {
     if (!client.enabled) return;
-    const r = await client.completeSignIn();
+    linking = true;
+    const r = await client.completeSignIn().finally(() => {
+      linking = false;
+    });
     if (r.status === 'linked') {
       waiting = [];
-      toast(SW_COPY.linkedToast(r.session.name), 'success', 6000);
+      linkedToast = { name: r.session.name, handle: null, claimed: pendingLinkClaims.splice(0) };
+      showLinked();
     } else if (r.status === 'error') {
       toast(SW_COPY.error(r.code), 'warn', 9000);
+    }
+    // Claims that arrived during the sign-in with no link to join (rare) toast on their own.
+    if (pendingLinkClaims.length) {
+      for (const g of pendingLinkClaims.splice(0)) toast(rewardText(g), 'success', 7000);
     }
     if (!client.session()) {
       try {
@@ -146,7 +234,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
       }
     }
     refresh();
-    note();
+    // The player just declined or failed sign-in: don't ask again in the same breath.
+    if (r.status !== 'error') note();
   }
 
   /** A view that rebuilds its body on every change while it is in the page. */
@@ -219,6 +308,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
               h('p', { class: 'lr-note lr-sw-status' }, SW_COPY.linkedAs(s.name)),
               unlink,
             ),
+            h('p', { class: 'lr-note lr-sw-unlink-note' }, SW_COPY.unlinkNote),
           ];
         }
         const w = rewardsLine(summarise(waiting), true);

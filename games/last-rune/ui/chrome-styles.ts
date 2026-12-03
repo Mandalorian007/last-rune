@@ -77,12 +77,14 @@ ${C} .lr-confirm .lr-row { margin-top: 12px; }
 /* Stormwatch (D-055): the Discord tab's rows and the reward-waiting toast's button. */
 ${C} .lr-settings .lr-sw-settings .lr-note { font-size: 12.5px; line-height: 1.35; margin: 4px 0; }
 ${C} .lr-settings .lr-sw-row { gap: 8px; min-height: 44px; }
+${C} .lr-settings .lr-sw-settings .lr-sw-unlink-note { font-size: 11.5px; }
 /* Every toast on phones: compact, so a long line wraps inside the safe area. */
 ${C} .tc-toast { font-size: 13.5px; line-height: 1.3; padding: 8px 12px; }
 ${C} .lr-sw-toast { gap: 8px; }
 ${C} .lr-sw-toast .tc-button { min-height: 32px; font-size: 12.5px; padding: 0 10px; }
-/* Phones on their side, title: toasts under the subtitle, not over the name (styles.ts). */
-.tc-overlay[data-units="css"][data-form-factor="phone-landscape"]:not(#lr-none):has(.lr-title-screen):not(:has([data-layer="panels"] > *)) > [data-layer="toasts"] .tc-toasts { top: calc(40% - 20px); }
+/* Phones on their side, title: toasts under the subtitle, not over the name (styles.ts), and
+   narrow enough to wrap short of the menu's lane on the right (it starts at about 70%). */
+.tc-overlay[data-units="css"][data-form-factor="phone-landscape"]:not(#lr-none):has(.lr-title-screen):not(:has([data-layer="panels"] > *)) > [data-layer="toasts"] .tc-toasts { top: calc(40% - 20px); max-width: 38%; }
 
 /* Codex: the tome fills the screen; each page keeps its plate with FUSE's note beside it and
    scrolls if it has to; the tabs sit in a strip under the pages. */
@@ -432,6 +434,17 @@ ${C} .lr-title-menu .lr-gold-button {
 ${C} .lr-title-menu .lr-stone-button { min-width: 150px; min-height: 44px; font-size: 15px; border-radius: 8px; }
 ${C} .tc-region[data-region="bottom"] .lr-title-menu :is(.lr-gold-button, .lr-stone-button) { min-width: 140px; min-height: 44px; }
 ${C} .tc-region[data-region="bottom"] .lr-title-menu .lr-gold-button { min-height: 48px; }
+/* The short phone (852×270): a returning player's three (152 px stacked) don't fit the 108 px
+   lane, which cut off Continue. Continue across the top, New game and Settings side by side. */
+@media (max-height: 300px) {
+  ${CL} .tc-region[data-region="cardLane"] .lr-title-menu:has(> :nth-child(3)) {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; box-sizing: border-box;
+  }
+  ${CL} .tc-region[data-region="cardLane"] .lr-title-menu:has(> :nth-child(3)) > .lr-gold-button { grid-column: 1 / -1; }
+  ${CL} .tc-region[data-region="cardLane"] .lr-title-menu:has(> :nth-child(3)) > .lr-stone-button {
+    min-width: 0; padding: 0 4px; font-size: 13px; letter-spacing: 0.5px; white-space: nowrap;
+  }
+}
 
 /* ── FUSE's caption, docked in its lane: his name leads the line. ─────────── */
 ${C} .tc-caption[data-docked] { box-sizing: border-box; }

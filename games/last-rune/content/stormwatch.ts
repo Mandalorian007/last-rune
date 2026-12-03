@@ -13,6 +13,8 @@ export const SW_COPY = {
   /** End card, signed out, nothing known to be waiting. */
   endPitch: 'Rewards go to your Stormwatch wardrobe.',
   linkedAs: (name: string) => `Linked as ${name}.`,
+  /** Settings, linked: what Unlink does, said before it is pressed. */
+  unlinkNote: 'Unlink stops new rewards going to this Discord account. Rewards you have stay.',
   /** A grant came back to a linked player. */
   added: (title: string) => `${title} added to your Stormwatch wardrobe.`,
   /** An achievement came back to a linked player. */

@@ -381,6 +381,7 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
       save.flush();
     },
     scene: () => flow.state,
+    storage: host.storage.open(),
   });
 
   const doOpenSettings = () =>

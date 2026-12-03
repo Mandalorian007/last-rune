@@ -1,6 +1,7 @@
 import { titleLines } from '../../games/last-rune/content/lines';
 import { expect, type Page, test } from './fixtures';
-import { DEV_URL, trackProblems } from './helpers';
+import { DEV_URL, trackProblems, waitFrames } from './helpers';
+import { SHORT_PHONE } from './phones';
 
 // The title screen while nobody presses anything: FUSE chatters (titleLines, ~every 12–20 s),
 // his card keeps off the menu, and he goes quiet the moment the player starts.
@@ -114,4 +115,57 @@ test('the title offers a quiet Ko-fi link (D-034)', async ({ page }) => {
   await expect(coffee).toBeFocused();
 
   expect(problems).toEqual([]);
+});
+
+test.describe('short phone (852×270)', () => {
+  test.use({
+    viewport: { width: SHORT_PHONE.width, height: SHORT_PHONE.height },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: SHORT_PHONE.dpr,
+  });
+
+  // A returning player's three (Continue, New game, Settings) stacked are taller than the lane
+  // there, which cut Continue off at the top. They sit as Continue over the other two.
+  test('a returning player sees Continue, New game and Settings whole', async ({ page }) => {
+    await page.addInitScript((px) => {
+      const s = document.createElement('style');
+      s.textContent = `#app { left: ${px}px !important; right: ${px}px !important; }`;
+      document.addEventListener('DOMContentLoaded', () => document.head.append(s));
+    }, SHORT_PHONE.inset);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(DEV_URL);
+    const atTitle = () =>
+      page.waitForFunction(
+        () => (window as unknown as { __game?: GameHandle }).__game?.flow.state === 'title',
+        null,
+        { timeout: 30_000 },
+      );
+    await atTitle();
+    await page.evaluate(() => {
+      const g = (window as unknown as { __game: GameHandle }).__game;
+      g.save.update((d) => {
+        d.flags.hallIntro = true;
+      });
+      g.save.flush();
+    });
+    await page.reload();
+    await atTitle();
+    await waitFrames(page, 10);
+    const menu = page.locator('.lr-title-menu');
+    for (const name of ['Continue', 'New game', 'Settings']) {
+      const b = menu.getByRole('button', { name });
+      await expect(b).toBeInViewport({ ratio: 1 });
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    }
+    // The whole menu inside its lane (the fixture also fails the test on any layout overflow).
+    const fits = await page.evaluate(() => {
+      const m = document.querySelector('.lr-title-menu')!.getBoundingClientRect();
+      const lane = document.querySelector('.lr-title-menu')!.closest('.tc-region')!;
+      const r = lane.getBoundingClientRect();
+      return m.top >= r.top - 0.5 && m.bottom <= r.bottom + 0.5;
+    });
+    expect(fits).toBe(true);
+    await page.screenshot({ path: 'docs/design/screens/local/title-short-returning.png' });
+  });
 });

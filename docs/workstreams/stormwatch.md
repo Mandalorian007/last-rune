@@ -87,6 +87,16 @@ D-055: Last Rune reports facts (a run started, a run finished) to the Stormwatch
     - e2e `stormwatch.spec.ts`: a perfect run, waiting and linked. The device fit test now uses the longest line.
   - **Screenshots:** `sw-desktop-endcard-many-{waiting,linked}` and `sw-desktop-settings-many`. `sw-{ipad,phone,short}-endcard-waiting` and `-settings` now show the summary line.
 
+- **2026-12-02 UX review follow-ups (branch `ws/stormwatch-ux2`; findings 5–8 of `ux-review-stormwatch.md`):**
+  - **5. No ask right after a "no".** A boot that handled `#sw_error` shows only the error toast, not the "reward waiting" note under it.
+  - **6. The note doesn't repeat forever.** When it shows, it records the waiting grant ids and the time under `thunderclap:last-rune:sw-noted`, through `host.storage.open()` (ctx.ts passes it in). It shows again only when a grant id is new, or 3 days later (`noteDue`, `NOTE_AGAIN_MS`). With storage blocked it falls back to once per page load.
+  - **7. Unlink says what it does first.** Under "Linked as X. [Unlink]": "Unlink stops new rewards going to this Discord account. Rewards you have stay." (`SW_COPY.unlinkNote`).
+  - **8. One toast after linking.** Claims that arrive while `completeSignIn` runs, or while the linked toast is still up, join it: "Discord linked as Tinker. Cloak of the Last Rune added to your Stormwatch wardrobe." Several rewards use `rewardsLine` ("… 2 wardrobe pieces and 4 achievements added to Stormwatch.").
+  - **Found on the way (pre-existing, fixed):** on the short phone (852×270) a returning player's title menu (Continue, New game, Settings: 152 px) overflowed its 108 px lane and cut Continue off at the top. Under `max-height: 300px` the three-button menu is now Continue across the top with New game and Settings side by side (chrome-styles.ts). New test in `title.spec.ts`. Also on phones held sideways, title toasts are capped at 38% wide so they wrap short of the menu lane and never cover Continue (asserted in the stormwatch device test).
+  - **Tests:** unit `ui/stormwatch-ui.test.ts` (`noteDue`, `parseNoteSeen`). e2e `stormwatch.spec.ts`: merged linked toast (desktop and each device, exactly one toast), the note across reloads (quiet, again after 3 days, again for a new grant), no note after `#sw_error`, the Unlink line in Settings and on screen on phones.
+  - **Gates:** `pnpm check` (616 unit), `env -u NODE_ENV pnpm build`; e2e with `E2E_PORT_OFFSET=870`: stormwatch, layout-fit, title, menu-flow, mobile-chrome, 51/51.
+  - **Screenshots** (`docs/design/screens/local/`): `sw-desktop-{linked-toasts,error,settings-linked,pending-note}`, `sw-{phone,short,ipad}-{linked-toast,settings-linked,pending-note}`, `title-short-returning`.
+
 ### Proposals for the PM (not done here)
 1. **No hub means no UI.** While the URL is null, every Stormwatch control is hidden: a Link button that can't link would break D-027. So the shipped 1.x shows nothing until the real client lands with a URL.
 2. **Redirect, not popup.** Sign-in leaves the page and comes back to the title (the save is flushed first, and the confirm says so). A popup would keep the end card, but popups are blocked on iOS and in Discord Activities. Keep the redirect unless the engine's client prefers a popup.
