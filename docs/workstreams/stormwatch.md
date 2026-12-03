@@ -167,10 +167,14 @@ Developed against tarballs packed (`pnpm pack`, per the engine's docs/releasing.
 - **Tests**:
   - `real.test.ts` has 20 tests, including wrong_player, stale → ended, the full browser flow, cancel, resume, a refused claim, a blocked open and an offline begin.
   - `content/stormwatch.test.ts` checks that the error copy contains no raw codes.
-  - `tests/e2e/stormwatch.spec.ts` has 21 tests. The desktop app suite covers link, cancel and Escape, the three error codes, blocked, begin fail, resume and ended. It also checks that the panel fits on iPad, the phone and the short phone.
+  - `tests/e2e/stormwatch.spec.ts` has 21 tests. The desktop app suite covers link, cancel and Escape, the three error codes, blocked, begin fail, resume and ended. It also checks that the panel fits on iPad, the phone and the short phone, with its buttons drawn at least 44 px tall (main's touch-target floor).
   - Screenshots are in `docs/design/screens/local/`: `sw-desktop-browser-{confirm,waiting,blocked,linked,error,resumed}.png`, `sw-desktop-ended.png` and `sw-{ipad,phone,short}-browser-blocked.png`.
 
 **Engine gap (upstream):** host-electron's `desktop.connect` exists on thunderclap-engine `main` but is still versioned 0.3.1 there. The npm 0.3.1 predates it, so it needs a release, assumed here to be **0.4.0**. If it ships under another number, change `^0.4.0` in `package.json` to match.
+
+### Rebased onto main ceec93c (2026-12-02, third pass)
+
+Main brought 44 px touch targets (`fix/touch-targets`) and the launch runbook docs. The rebase applied cleanly with no conflicts. Main's touch-target rules sit at the end of `CHROME_CSS`, so they still override this branch's older `.lr-sw-toast .tc-button { min-height: 32px }` line. The wait panel's Cancel and Open sign-in are `.lr-confirm .lr-row` buttons, so they draw 44 px on phones and on iPad. The panel-fit e2e checks that again, at 43.5 like `mobile-ending`. The steps below were rechecked and are unchanged apart from adding `link-copy` to the e2e gate.
 
 #### Finish after publish (engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0 on npm)
 
@@ -179,7 +183,7 @@ Developed against tarballs packed (`pnpm pack`, per the engine's docs/releasing.
 3. Run the gates:
    - `pnpm check`
    - `env -u NODE_ENV pnpm build`
-   - `env -u NODE_ENV pnpm exec playwright test tests/e2e/stormwatch.spec.ts tests/e2e/layout-fit.spec.ts tests/e2e/title.spec.ts`
+   - `env -u NODE_ENV pnpm exec playwright test tests/e2e/stormwatch.spec.ts tests/e2e/link-copy.spec.ts tests/e2e/layout-fit.spec.ts tests/e2e/title.spec.ts`
    - Optionally `pnpm test:e2e:desktop`.
 4. Run `git add pnpm-lock.yaml && git commit -m "deps: lockfile for engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0"`, then merge.
 5. Turning the hub on is a separate step and needs a PM decision. Set `STORMWATCH_HUB_URL` in `config.ts`, then run `node scripts/desktop/connect.mjs` and commit the `package.json` change. The hub's manifest must list the web origin(s) as `return_to` and allow CORS from them.

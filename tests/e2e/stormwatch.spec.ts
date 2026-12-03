@@ -555,7 +555,8 @@ for (const d of DEVICES) {
       await page.getByRole('button', { name: 'Open my browser' }).click();
       const wait = page.locator('.lr-sw-wait');
       await expect(wait).toHaveAttribute('data-state', 'blocked');
-      // Whole on screen (its buttons are the same game buttons as every confirm's).
+      // Whole on screen, and its buttons (the same game buttons as every confirm's) drawn at
+      // least the 44 px touch target (D-039; ui/chrome-styles.ts touch targets).
       const out = await page.evaluate(() => {
         const vw = innerWidth;
         const vh = innerHeight;
@@ -566,6 +567,8 @@ for (const d of DEVICES) {
           const r = e.getBoundingClientRect();
           if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
             bad.push(`outside: ${e.className}`);
+          if (e.tagName === 'BUTTON' && r.height < 43.5)
+            bad.push(`small: ${e.className} ${r.height.toFixed(1)}`);
         }
         return bad;
       });
