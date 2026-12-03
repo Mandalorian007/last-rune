@@ -14,6 +14,8 @@ export const SW_COPY = {
   linkedAs: (name: string) => `Linked as ${name}.`,
   /** A grant came back to a linked player. */
   added: (title: string) => `${title} added to your Stormwatch wardrobe.`,
+  /** An achievement came back to a linked player. */
+  achievement: (title: string) => `Achievement unlocked: ${title}.`,
   /** One reward waiting for an unlinked player (end card, settings). */
   waiting: (title: string) => `${title} is waiting for you.`,
   /** The quiet note when a reward is waiting (title screen toast, settings). */
@@ -30,3 +32,38 @@ export const SW_COPY = {
       ? 'Discord sign-in was cancelled. Nothing changed.'
       : 'Couldn’t link Discord just now. You can try again from Settings.',
 } as const;
+
+/** The rewards to say in one line: wardrobe pieces and achievements, by title. */
+export interface RewardSummary {
+  readonly items: readonly string[];
+  readonly achievements: readonly string[];
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Several rewards in one short line (the end card has room for one), e.g. "Cloak of the
+ * Last Rune and 4 achievements added to Stormwatch." One reward keeps its own wording.
+ * `waiting`: held for an unlinked player ("… are waiting for you."). Null when there is none.
+ */
+export function rewardsLine(r: RewardSummary, waiting: boolean): string | null {
+  const { items, achievements: ach } = r;
+  const n = items.length + ach.length;
+  if (n === 0) return null;
+  if (n === 1) {
+    if (items[0]) return waiting ? SW_COPY.waiting(items[0]) : SW_COPY.added(items[0]);
+    return waiting
+      ? SW_COPY.waiting(`The ${ach[0]} achievement`)
+      : SW_COPY.achievement(ach[0] ?? '');
+  }
+  const parts = [
+    items.length === 1
+      ? items[0]
+      : items.length > 1
+        ? plural(items.length, 'piece', 'wardrobe pieces')
+        : null,
+    ach.length ? plural(ach.length, 'achievement', 'achievements') : null,
+  ].filter(Boolean);
+  const what = parts.join(' and ');
+  return waiting ? `${what} are waiting for you.` : `${what} added to Stormwatch.`;
+}

@@ -264,6 +264,8 @@ describe('GameFlow', () => {
       const solved = f.save.get().progress.solved;
       const next = MACHINE_IDS.find((id) => !solved.includes(id) && f.flow.canOpen(id));
       if (!next) break;
+      // Read every page before the finale: all 16 are found by then; the hub's LASTRUNE_PAGES assumes 16 (the hub's Archivist).
+      if (next === 'the-last-rune') f.flow.markPagesRead(f.save.get().journal.found);
       solve(f, next);
     }
     const done = f.events.filter((e) => e.type === 'lastrune.run_completed');
@@ -276,6 +278,8 @@ describe('GameFlow', () => {
       machines: 16,
       attempts: 1,
       breakers_tripped: 1,
+      journal_pages: 16,
+      journal_read: 16,
     });
     expect(p.duration_ms).toBeGreaterThan(0);
     expect(JSON.stringify(p).length).toBeLessThan(4096); // contract payload limit
@@ -307,6 +311,7 @@ describe('GameFlow', () => {
       'attempts',
       'breakers_tripped',
       'journal_pages',
+      'journal_read',
     ])
       expect(Number.isInteger(p[k])).toBe(true);
   });

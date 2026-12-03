@@ -8,7 +8,7 @@
  * land on the end card instead.
  */
 import { button, h, type Overlay } from '@thunderclap-engine/engine/ui';
-import { SW_COPY } from '../content/stormwatch';
+import { rewardsLine, SW_COPY } from '../content/stormwatch';
 import type { Grant, StormwatchClient } from '../stormwatch';
 
 export interface StormwatchUiDeps {
@@ -32,6 +32,21 @@ export interface StormwatchUi {
   /** Settings' Discord section (null when disabled). Updates itself. */
   settingsSection(): HTMLElement | null;
 }
+
+/**
+ * What the player is told about: wardrobe pieces and achievements. Game XP is quiet (it has no
+ * place in the game and every run earns it), so it never toasts or fills a "waiting" line.
+ */
+const shown = (grants: readonly Grant[]) => grants.filter((g) => g.kind !== 'xp');
+
+/** Grants as one line's worth of titles (see `rewardsLine`). */
+export const summarise = (grants: readonly Grant[]) => ({
+  items: grants.filter((g) => g.kind === 'item').map((g) => g.title),
+  achievements: grants.filter((g) => g.kind === 'achievement').map((g) => g.title),
+});
+
+/** More grants than this arriving together toast as one summary line. */
+const TOAST_EACH_MAX = 2;
 
 export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
   const { client, ui } = deps;
@@ -65,14 +80,25 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
   };
 
-  client.onGrants((grants) => {
+  client.onGrants((all) => {
+    const grants = shown(all);
+    if (grants.length === 0) return;
     received.push(...grants);
     const unclaimed = grants.filter((g) => !g.claimed);
     if (unclaimed.length) waiting = [...waiting, ...unclaimed];
     refresh();
     if (deps.scene() === 'ending') return;
-    for (const g of grants) {
-      if (g.claimed) toast(SW_COPY.added(g.title), 'success', 7000);
+    const claimed = grants.filter((g) => g.claimed);
+    if (claimed.length > TOAST_EACH_MAX) {
+      toast(rewardsLine(summarise(claimed), false) ?? '', 'success', 8000);
+    } else {
+      for (const g of claimed) {
+        toast(
+          g.kind === 'item' ? SW_COPY.added(g.title) : SW_COPY.achievement(g.title),
+          'success',
+          7000,
+        );
+      }
     }
     if (unclaimed.length) note();
   });
@@ -114,7 +140,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     }
     if (!client.session()) {
       try {
-        waiting = await client.pending();
+        waiting = shown(await client.pending());
       } catch {
         waiting = []; // a failed read is never the player's problem (D-055 rule 2)
       }
@@ -148,21 +174,21 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
       return live(root, () => {
         const s = client.session();
         if (s) {
-          const got = received.filter((g) => g.claimed).at(-1);
+          const got = rewardsLine(summarise(received.filter((g) => g.claimed)), false);
           return [
             h(
               'p',
               { class: 'lr-end-sw-text', dataset: got ? { reward: '' } : {} },
-              got ? SW_COPY.added(got.title) : SW_COPY.linkedAs(s.name),
+              got ?? SW_COPY.linkedAs(s.name),
             ),
           ];
         }
-        const w = waiting.at(-1);
+        const w = rewardsLine(summarise(waiting), true);
         return [
           h(
             'p',
             { class: 'lr-end-sw-text', dataset: w ? { reward: '' } : {} },
-            w ? SW_COPY.waiting(w.title) : SW_COPY.endPitch,
+            w ?? SW_COPY.endPitch,
           ),
           linkButton('lr-end-sw-link'),
         ];
@@ -195,11 +221,11 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
             ),
           ];
         }
-        const w = waiting.at(-1);
+        const w = rewardsLine(summarise(waiting), true);
         return [
           head,
           h('p', { class: 'lr-note lr-sw-status' }, SW_COPY.pitch),
-          w ? h('p', { class: 'lr-note lr-sw-waiting' }, SW_COPY.waiting(w.title)) : null,
+          w ? h('p', { class: 'lr-note lr-sw-waiting' }, w) : null,
           h('div', { class: 'lr-sw-row' }, linkButton()),
         ];
       });

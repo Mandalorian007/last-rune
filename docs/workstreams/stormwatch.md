@@ -68,6 +68,25 @@ D-055: Last Rune reports facts (a run started, a run finished) to the Stormwatch
   - **All phone toasts compact (proposal 5, fixed):** `${C} .tc-toast` is now 13.5 px / 1.3 with 8×12 padding on phones, the same as the Stormwatch toasts. layout-fit stays clean.
   - **Screenshots refreshed:** `sw-*`, plus `mobile-ending-short-endcard`.
 
+- **2026-12-02 Achievements (branch `ws/achievements`; hub side on stormwatch `feat/lastrune-achievements`):**
+  - **The hub decides; the game only adds one fact.** `run_completed` now also carries `journal_read` (pages opened on the journal desk by the finish, `d.journal.read.length`). The hub manifest declares it (optional int), so older builds still validate.
+  - **Four achievements, all once-only, all behind a plausibility floor** (win, ≥ 5 min, 16 of 16 machines, attempts ≥ 16, breakers ≤ attempts − 16, play time ≤ duration, read ≤ found):
+    - Steady Hands: no breaker tripped.
+    - Archivist: all 16 pages read. It also grants the rare off-hand "Journal of the Last Rune".
+    - Storm Runner: under 30 minutes.
+    - Struck True: one strike per machine.
+  - **D-043 holds.** Nothing in the game mentions achievements before they are earned: no counters, no attempt score. They only show up afterwards as a surprise.
+  - **End card and Settings use one line.** `rewardsLine()` in `content/stormwatch.ts`:
+    - One reward keeps its old wording.
+    - Several are counted, for example "2 wardrobe pieces and 4 achievements are waiting for you." or "… added to Stormwatch."
+    - Game XP grants are ignored by the UI, so a real hub's XP never reads as "Run completed is waiting".
+    - If more than 2 claimed grants arrive at once, the toast is a single summary.
+  - **Fake hub:** `fakeAchievements()` mirrors the hub rules, including the floor, so seeded finishes (no strikes) still earn only the cloak.
+  - **Tests:**
+    - Unit: `content/stormwatch.test.ts`, plus `flow.test.ts` (journal_read).
+    - e2e `stormwatch.spec.ts`: a perfect run, waiting and linked. The device fit test now uses the longest line.
+  - **Screenshots:** `sw-desktop-endcard-many-{waiting,linked}` and `sw-desktop-settings-many`. `sw-{ipad,phone,short}-endcard-waiting` and `-settings` now show the summary line.
+
 ### Proposals for the PM (not done here)
 1. **No hub means no UI.** While the URL is null, every Stormwatch control is hidden: a Link button that can't link would break D-027. So the shipped 1.x shows nothing until the real client lands with a URL.
 2. **Redirect, not popup.** Sign-in leaves the page and comes back to the title (the save is flushed first, and the confirm says so). A popup would keep the end card, but popups are blocked on iOS and in Discord Activities. Keep the redirect unless the engine's client prefers a popup.

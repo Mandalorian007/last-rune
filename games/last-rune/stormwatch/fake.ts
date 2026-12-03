@@ -9,7 +9,8 @@
  *   sw_name=<name>   the Discord name sign-in returns (default "Tinker")
  *   sw_fail=<code>   sign-in comes back with `#sw_error=<code>` instead of a session
  *
- * It behaves like the contract: `run_completed` earns the finish reward (once), held as pending
+ * It behaves like the contract: `run_completed` earns the finish reward (once), and the hub's
+ * achievements when the run's stats qualify (`fakeAchievements`, once each), held as pending
  * while unlinked; signing in is a real page redirect that comes back with `#sw_session` or
  * `#sw_error`; linking claims what was pending. Emitted events are kept in the state's `events`
  * list so e2e can read their payloads.
@@ -59,6 +60,44 @@ const finishGrant = (claimed: boolean, at: number): Grant => ({
   claimed,
 });
 
+/**
+ * The hub's Last Rune achievements, mirrored for dev (the hub's rules decide for real:
+ * stormwatch src/features/games/lastrune.ts). The same plausibility floor, so a seeded
+ * finish with no strikes earns only the cloak, as it would on the hub.
+ */
+export function fakeAchievements(
+  p: Record<string, unknown>,
+): Omit<Grant, 'grant_id' | 'game_id' | 'at' | 'claimed'>[] {
+  const n = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : -1);
+  const ms = n('duration_ms');
+  const plausible =
+    p.won === true &&
+    ms >= 5 * 60_000 &&
+    n('machines') === 16 &&
+    n('machines_solved') === 16 &&
+    n('attempts') >= 16 &&
+    n('breakers_tripped') >= 0 &&
+    n('breakers_tripped') <= n('attempts') - 16 &&
+    n('play_seconds') * 1000 <= ms + 1000 &&
+    n('journal_read') <= n('journal_pages');
+  if (!plausible) return [];
+  const out: Omit<Grant, 'grant_id' | 'game_id' | 'at' | 'claimed'>[] = [];
+  const ach = (rule_id: string, title: string) => out.push({ rule_id, kind: 'achievement', title });
+  if (n('breakers_tripped') === 0) ach('steady_hands', 'Steady Hands');
+  if (n('journal_pages') >= 16 && n('journal_read') === n('journal_pages')) {
+    ach('archivist', 'Archivist');
+    out.push({
+      rule_id: 'archivist_journal',
+      kind: 'item',
+      item_id: 'off.lastrune.journal',
+      title: 'Journal of the Last Rune',
+    });
+  }
+  if (ms < 30 * 60_000) ach('storm_runner', 'Storm Runner');
+  if (n('attempts') === 16) ach('struck_true', 'Struck True');
+  return out;
+}
+
 export function createFakeClient(env: FakeEnv): StormwatchClient {
   const url = new URL(env.href());
   const q = url.searchParams;
@@ -94,18 +133,31 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
       for (const fn of listeners) fn(grants);
     }, delay);
   };
-  const hasFinish = () =>
-    [...state.pending, ...state.owned].some((g) => g.rule_id === 'lastrune.finish');
+  const has = (rule: string) => [...state.pending, ...state.owned].some((g) => g.rule_id === rule);
 
   return {
     enabled: true,
     emit(type, payload) {
       state.events.push({ type, payload });
-      if (type === 'lastrune.run_completed' && !hasFinish()) {
-        const g = finishGrant(!!state.session, Date.now());
-        if (state.session) state.owned.push(g);
-        else state.pending.push(g);
-        tell([g]);
+      if (type === 'lastrune.run_completed') {
+        const at = Date.now();
+        const claimed = !!state.session;
+        const earned: Grant[] = [];
+        if (!has('lastrune.finish')) earned.push(finishGrant(claimed, at));
+        for (const a of fakeAchievements(payload)) {
+          if (!has(a.rule_id)) {
+            earned.push({
+              ...a,
+              grant_id: `fake-${a.rule_id}-${at}`,
+              game_id: STORMWATCH_GAME_ID,
+              at,
+              claimed,
+            });
+          }
+        }
+        if (claimed) state.owned.push(...earned);
+        else state.pending.push(...earned);
+        tell(earned);
       }
       store(state);
     },

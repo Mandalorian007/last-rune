@@ -30,23 +30,36 @@ async function boot(page: Page, query: string) {
   });
 }
 
-/** A replay (all solved, so Skip is offered) of the finish, skipped to the end card. */
-async function toEndCard(page: Page) {
+/**
+ * A replay (all solved, so Skip is offered) of the finish, skipped to the end card. `perfect`
+ * seeds the stats of a clean, quick run that read every page, so the hub's achievements come
+ * back too (one strike per machine, no breaker, 20 minutes; the fake mirrors the hub's rules).
+ */
+async function toEndCard(page: Page, perfect = false) {
   await page.evaluate(
-    (all) => {
+    ({ all, perfect }) => {
       const g = (window as G).__game;
       g.save.update((d: G) => {
         d.flags.hallIntro = true;
         d.settings.captionSpeed = 'instant';
         d.progress.solved = all.filter((id: string) => id !== 'the-last-rune');
         d.stats.completedAt = 0;
+        if (perfect) {
+          const pages = Array.from({ length: 16 }, (_, i) => i + 1);
+          d.journal.found = pages;
+          d.journal.read = pages;
+          d.stats.attempts = 16;
+          d.stats.breakersTripped = 0;
+          d.stats.playSeconds = 19 * 60;
+          d.stats.startedAt = Date.now() - 20 * 60_000;
+        }
       });
       g.flow.continueGame();
       g.flow.openPuzzle('the-last-rune');
       g.flow.completePuzzle('the-last-rune');
       g.flow.finishSolve();
     },
-    MACHINE_IDS as unknown as string[],
+    { all: MACHINE_IDS as unknown as string[], perfect },
   );
   expect(await page.evaluate(() => (window as G).__game.flow.state)).toBe('ending');
 }
@@ -203,6 +216,43 @@ test.describe('desktop', () => {
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-endcard-linked.png' });
   });
 
+  test('a perfect run: the cloak, the journal and four achievements read as one line', async ({
+    page,
+  }) => {
+    await boot(page, '');
+    await toEndCard(page, true);
+    const st = await fakeState(page);
+    expect(st.events.at(-1).payload).toMatchObject({ journal_pages: 16, journal_read: 16 });
+    await expect.poll(async () => (await fakeState(page)).pending.length).toBe(6);
+    await skipToCard(page);
+    const line = page.locator('.lr-end-card .lr-end-sw-text');
+    await expect(line).toHaveText('2 wardrobe pieces and 4 achievements are waiting for you.');
+    await page.screenshot({
+      path: 'docs/design/screens/local/sw-desktop-endcard-many-waiting.png',
+    });
+    // Settings says the same, once.
+    await page.evaluate(() => (window as G).__game.flow.finishEnding());
+    await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+    await openDiscordSettings(page);
+    await expect(page.locator('.lr-sw-waiting')).toHaveText(
+      '2 wardrobe pieces and 4 achievements are waiting for you.',
+    );
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-many.png' });
+  });
+
+  test('linked, a perfect run: the card sums the rewards, no toast over the ending', async ({
+    page,
+  }) => {
+    await boot(page, '&sw_linked=1&sw_name=Rook');
+    await toEndCard(page, true);
+    await skipToCard(page);
+    await expect(page.locator('.lr-end-card .lr-end-sw-text')).toHaveText(
+      '2 wardrobe pieces and 4 achievements added to Stormwatch.',
+    );
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-endcard-many-linked.png' });
+  });
+
   test('a sign-in that comes back with an error says so plainly', async ({ page }) => {
     await boot(page, '&sw_fail=access_denied');
     await openDiscordSettings(page);
@@ -282,10 +332,11 @@ for (const d of DEVICES) {
       await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-pending-note.png` });
       await page.evaluate(() => (window as G).__game.ui.toasts.clear());
 
-      await toEndCard(page);
+      // The longest line the card can carry: every reward of a perfect run, waiting.
+      await toEndCard(page, true);
       await skipToCard(page);
       const line = page.locator('.lr-end-card .lr-end-sw');
-      await expect(line).toContainText('waiting for you');
+      await expect(line).toContainText('2 wardrobe pieces and 4 achievements are waiting for you.');
       // Every end-card control: on screen inside the safe area, ≥40 drawn, none overlapping.
       const phone = d.mobile;
       const short = d.viewport.height < 300;

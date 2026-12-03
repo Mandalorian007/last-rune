@@ -396,6 +396,8 @@ export function runCompleted(d: SaveData): Record<string, unknown> {
     attempts: s.attempts,
     breakers_tripped: s.breakersTripped,
     journal_pages: d.journal.found.length,
+    // Pages opened on the journal desk by the finish (the hub's Archivist achievement).
+    journal_read: d.journal.read.length,
   };
 }
 
