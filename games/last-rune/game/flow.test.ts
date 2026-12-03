@@ -25,6 +25,7 @@ function setup(withStory = false) {
   };
   const save = createGameSave({ storage: new MemoryStorage(), debounceMs: 0, autoFlush: false });
   let t = 100;
+  const events: { type: string; payload: Record<string, unknown> }[] = [];
   const flow = new GameFlow<FakeScene>(
     fake,
     save,
@@ -41,9 +42,10 @@ function setup(withStory = false) {
         : {}),
     },
     () => t++,
+    { emit: (type, payload) => events.push({ type, payload }) },
   );
   const kinds = () => stack.map((s) => s.kind);
-  return { flow, save, stack, kinds };
+  return { flow, save, stack, kinds, events };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -250,6 +252,39 @@ describe('GameFlow', () => {
     expect(last?.machine).toBe('the-last-rune');
     expect(last?.complete).toBe(true);
     expect(f.save.get().stats.completedAt).toBeGreaterThan(0);
+  });
+
+  it('emits Stormwatch facts: run_started on New Game, run_completed once on the first finish (D-055)', () => {
+    const f = setup();
+    f.flow.start();
+    f.flow.newGame();
+    expect(f.events.map((e) => e.type)).toEqual(['lastrune.run_started']);
+    f.flow.recordAttempt('intake-desk', 'over');
+    for (let guard = 0; guard < 20; guard++) {
+      const solved = f.save.get().progress.solved;
+      const next = MACHINE_IDS.find((id) => !solved.includes(id) && f.flow.canOpen(id));
+      if (!next) break;
+      solve(f, next);
+    }
+    const done = f.events.filter((e) => e.type === 'lastrune.run_completed');
+    expect(done).toHaveLength(1);
+    const p = done[0]!.payload;
+    expect(p).toMatchObject({
+      won: true,
+      ending: 'door',
+      machines_solved: 16,
+      machines: 16,
+      attempts: 1,
+      breakers_tripped: 1,
+    });
+    expect(p.duration_ms).toBeGreaterThan(0);
+    expect(JSON.stringify(p).length).toBeLessThan(4096); // contract payload limit
+    // Replaying the final machine is not a second finish.
+    solve(f, 'the-last-rune');
+    expect(f.events.filter((e) => e.type === 'lastrune.run_completed')).toHaveLength(1);
+    // A fresh run starts and can finish again (the hub dedupes once-only rewards).
+    f.flow.newGame();
+    expect(f.events.at(-1)!.type).toBe('lastrune.run_started');
   });
 
   it('journal: opens from the hall (not the title), closes back to it, marks only found pages read', () => {

@@ -16,8 +16,9 @@
  */
 import { type JournalPage, pagesUnlockedBy } from '../content/journal';
 import { getMachine, isComplete, isSolved, isUnlocked, solveMachine } from '../rules/progression';
-import type { Capability, MachineId } from '../rules/types';
+import { type Capability, MACHINE_IDS, type MachineId } from '../rules/types';
 import { newlyUnlocked } from '../scenes/hall/hall-state';
+import type { EventSink } from '../stormwatch/client';
 import {
   type GameSave,
   gemsAt,
@@ -87,6 +88,8 @@ export class GameFlow<S> {
     private readonly save: GameSave,
     private readonly scenes: FlowScenes<S>,
     private readonly now: () => number = Date.now,
+    /** Stormwatch facts (D-055): a run starting and a run completing. Optional, never awaited. */
+    private readonly events: EventSink | null = null,
   ) {}
 
   get state(): FlowState {
@@ -119,6 +122,7 @@ export class GameFlow<S> {
   newGame(): void {
     this.save.set(newGameData(this.save.get(), this.now()));
     this.save.flush();
+    this.events?.emit('lastrune.run_started', { machines: MACHINE_COUNT });
     this.enterHall();
   }
 
@@ -238,6 +242,7 @@ export class GameFlow<S> {
     const after = solveMachine(before, machine);
     const pages = firstTime ? pagesUnlockedBy(machine) : [];
     const complete = isComplete(after);
+    const firstFinish = complete && this.save.get().stats.completedAt === 0;
     this.commitPlayTime();
     this.save.update((d) => {
       d.progress.solved = [...after.solved];
@@ -245,6 +250,7 @@ export class GameFlow<S> {
       if (complete && d.stats.completedAt === 0) d.stats.completedAt = this.now();
     });
     this.save.flush();
+    if (firstFinish) this.events?.emit('lastrune.run_completed', runCompleted(this.save.get()));
     const moment: SolveMoment = {
       machine,
       grants: firstTime ? getMachine(machine).grants : null,
@@ -353,6 +359,29 @@ export class GameFlow<S> {
     this._machine = machine;
     for (const fn of this.listeners) fn(state, prev);
   }
+}
+
+/** Machines in a full run. */
+const MACHINE_COUNT = MACHINE_IDS.length;
+
+/**
+ * `lastrune.run_completed` (D-055): facts the hub's rules can check for plausibility. The game
+ * has one ending and no way to lose, so a completed run is always the door.
+ */
+export function runCompleted(d: SaveData): Record<string, unknown> {
+  const s = d.stats;
+  return {
+    won: true,
+    ending: 'door',
+    machines_solved: d.progress.solved.length,
+    machines: MACHINE_COUNT,
+    // Wall clock from New Game to the final solve (0 when the start predates the stat).
+    duration_ms: s.startedAt > 0 ? Math.max(0, s.completedAt - s.startedAt) : 0,
+    play_seconds: Math.round(s.playSeconds),
+    attempts: s.attempts,
+    breakers_tripped: s.breakersTripped,
+    journal_pages: d.journal.found.length,
+  };
 }
 
 function puzzleEntry(d: SaveData, machine: MachineId): SaveData['puzzles'][string] {

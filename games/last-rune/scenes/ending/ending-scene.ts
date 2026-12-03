@@ -704,6 +704,10 @@ export class EndingScene implements GameScene {
       : null;
     if (coffeeLink) links.push(coffeeLink.element);
     this.cardEl.prepend(...links);
+    // D-055: with a hub configured, a quiet Link Discord line under the links (the reward,
+    // when it comes back, shows here rather than as a toast over the ending).
+    const sw = this.ctx.stormwatch.endCard();
+    if (sw) this.cardEl.querySelector('.lr-end-footer')?.before(sw);
   }
 
   private showEndCard(): void {

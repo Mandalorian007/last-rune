@@ -94,6 +94,8 @@ const consoleLog: string[] = [];
 let context: BrowserContext;
 let page: Page;
 let problems: string[];
+/** D-055: with no Stormwatch hub set (the shipped default), a whole run makes no request off the page's origin. */
+const offOrigin: string[] = [];
 let shot = 0;
 
 // ── Page instrumentation ─────────────────────────────────────────────────────
@@ -424,6 +426,11 @@ test.describe('full run (prod build, keyboard only)', () => {
     page = await context.newPage();
     await page.addInitScript(installFrameRecorder);
     problems = trackProblems(page);
+    const origin = new URL(PREVIEW_URL).origin;
+    page.on('request', (r) => {
+      const u = r.url();
+      if (!/^(data|blob):/.test(u) && new URL(u).origin !== origin) offOrigin.push(u);
+    });
     page.on('console', (m) => {
       if (m.type() === 'warning' || m.type() === 'error')
         consoleLog.push(`${m.type()}: ${m.text()}`);
@@ -475,5 +482,9 @@ test.describe('full run (prod build, keyboard only)', () => {
     await beat('hall-complete');
     expect((await readSave(page))?.progress.solved).toEqual(ORDER);
     expect(problems).toEqual([]);
+    // D-055: the run (start, all 16, the ending) went through the Stormwatch seam with no hub
+    // set: not one request left the origin, and no Link Discord control was ever shown.
+    expect(offOrigin).toEqual([]);
+    await expect(page.locator('.lr-sw-link, .lr-end-sw, .lr-sw-settings')).toHaveCount(0);
   });
 });

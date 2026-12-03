@@ -90,6 +90,20 @@ const CSS = /* css */ `
   background: radial-gradient(closest-side, #1c0d02d8, #1c0d02a0 55%, #1c0d0200);
 }
 .tc-overlay .lr-end-back { margin-top: 8px; }
+/* Stormwatch (D-055): one quiet line under the links: what linking does, and Link Discord. */
+.tc-overlay .lr-end-sw {
+  display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 10px 8px 26px; border-radius: 999px;
+  background: #2a1606c0; border: 2px solid #ffe3a033;
+}
+.tc-overlay .lr-end-sw-text { margin: 0; font-family: var(--tc-font-body); font-size: 23px; color: #fff1cc; }
+.tc-overlay .lr-end-sw:not(:has(button)) { padding-right: 26px; }
+.tc-overlay .lr-end-sw-text[data-reward]::before { content: '\\2726'; margin-right: 10px; color: #ffd27a; }
+.tc-overlay .lr-end-sw .lr-end-sw-link {
+  min-height: 0; padding: 8px 22px; border-radius: 999px; font-family: var(--tc-font-body); font-size: 22px;
+  color: #fff1cc; background: #4a2c10d8; border: 2px solid #ffe3a077;
+}
+.tc-overlay .lr-end-sw .lr-end-sw-link:hover { background: #5c3814e0; border-color: #ffe3a0bb; }
+.tc-overlay .lr-end-sw .lr-end-sw-link:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 
 /* ── Skip, clipboard note ─────────────────────────────────────────────── */
 .tc-overlay .lr-end-skip { position: absolute; right: 60px; bottom: 50px; }

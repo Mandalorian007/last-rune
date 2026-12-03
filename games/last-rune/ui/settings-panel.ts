@@ -24,6 +24,8 @@ export interface SettingsPanelDeps {
    * `window` is only there in the desktop shell, which adds a Quit button (D-042).
    */
   readonly host: Pick<Host, 'copyText' | 'window'>;
+  /** Stormwatch's Discord section (D-055), or null when no hub is configured. */
+  readonly account?: () => HTMLElement | null;
   /** Progress was replaced (import) or wiped (reset): rebuild scenes from the save. */
   readonly onProgressReplaced: (why: 'import' | 'reset') => void;
 }
@@ -38,7 +40,8 @@ const BUSES: { bus: BusName; label: string }[] = [
 import { TEXT_SCALES, type TextScale, toTextScale } from './text-scale';
 
 /** The rows a phone's Settings fold may end on (mobile-5-chrome). */
-const ROWS = 'h3, .tc-field, .lr-choice, .lr-save-box, .lr-row, .lr-settings-danger, .lr-note';
+const ROWS =
+  'h3, .tc-field, .lr-choice, .lr-save-box, .lr-row, .lr-sw-row, .lr-settings-danger, .lr-note';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -232,16 +235,14 @@ export function openSettings(deps: SettingsPanelDeps): void {
       )
     : null;
 
+  const account = deps.account?.() ?? null;
+
   if (!phone) {
     const comfort = h('section', null, h('h3', null, 'Comfort'), text, motion, flashes, speed);
     const gfx = h('section', null, h('h3', null, 'Graphics'), graphics);
+    const left = account ? col(sound, gfx, account) : col(sound, gfx);
     // Two columns so the whole panel, Done included, fits a 720p screen at 100% text.
-    const cols = h(
-      'div',
-      { class: 'lr-settings-cols' },
-      col(sound, gfx),
-      col(comfort, saveSection),
-    );
+    const cols = h('div', { class: 'lr-settings-cols' }, left, col(comfort, saveSection));
     const content = h(
       'div',
       { class: 'lr-settings' },
@@ -278,9 +279,11 @@ export function openSettings(deps: SettingsPanelDeps): void {
   // then run about as tall as each other and neither is half empty.
   const comfort = h('section', null, h('h3', null, 'Comfort'), text, motion, speed);
   const gfx = h('section', null, h('h3', null, 'Graphics'), graphics, flashes);
+  // D-055: with a hub configured, Discord gets a tab of its own (nothing else moves).
   const pages = [
     { label: 'Sound & Comfort', cols: [col(sound), col(comfort)] },
     { label: 'Graphics & Save', cols: [col(gfx, danger), col(saveSection)] },
+    ...(account ? [{ label: 'Discord', cols: [col(account)] }] : []),
   ].map((p, i) => {
     const body = h(
       'div',

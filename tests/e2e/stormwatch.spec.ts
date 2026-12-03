@@ -1,0 +1,372 @@
+import { MACHINE_IDS } from '../../games/last-rune/rules/types';
+import { expect, type Page, test } from './fixtures';
+import { DEV_URL, PREVIEW_URL, trackProblems, waitFrames } from './helpers';
+import { SHORT_PHONE } from './phones';
+
+// D-055: Stormwatch linking, on the dev build's local fake hub (`?sw=fake`, stormwatch/fake.ts;
+// a production build never contains it). The shipped default (no hub URL) is checked last on
+// the preview build: no Stormwatch controls at all, and no request off the origin.
+//
+//  - The end card's quiet line: Link Discord beside the links, the reward shown there (never a
+//    toast over the ending), and the round trip: confirm → sign in → back with a success toast
+//    and the reward toast.
+//  - A reward waiting for an unlinked player: a calm note on the title (once), and in Settings;
+//    hidden once linked. Linked: Settings shows the name and Unlink.
+//  - A sign-in that comes back with `#sw_error` says so plainly.
+//  - The end card line and Settings' Discord tab fit the phones (including the short one).
+
+// biome-ignore lint/suspicious/noExplicitAny: dev handle
+type G = any;
+
+test.setTimeout(240_000);
+
+const FAKE_KEY = 'thunderclap:last-rune:sw-fake';
+
+async function boot(page: Page, query: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${DEV_URL}?sw=fake${query}`);
+  await page.waitForFunction(() => (window as G).__game?.flow.state === 'title', null, {
+    timeout: 30_000,
+  });
+}
+
+/** A replay (all solved, so Skip is offered) of the finish, skipped to the end card. */
+async function toEndCard(page: Page) {
+  await page.evaluate(
+    (all) => {
+      const g = (window as G).__game;
+      g.save.update((d: G) => {
+        d.flags.hallIntro = true;
+        d.settings.captionSpeed = 'instant';
+        d.progress.solved = all.filter((id: string) => id !== 'the-last-rune');
+        d.stats.completedAt = 0;
+      });
+      g.flow.continueGame();
+      g.flow.openPuzzle('the-last-rune');
+      g.flow.completePuzzle('the-last-rune');
+      g.flow.finishSolve();
+    },
+    MACHINE_IDS as unknown as string[],
+  );
+  expect(await page.evaluate(() => (window as G).__game.flow.state)).toBe('ending');
+}
+
+async function skipToCard(page: Page) {
+  const skip = page.locator('.lr-end-skip');
+  if (await skip.isVisible()) await skip.click();
+  await expect(page.locator('.lr-end-back')).toBeVisible({ timeout: 180_000 });
+  await waitFrames(page, 6);
+}
+
+const fakeState = (page: Page) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), FAKE_KEY);
+
+/** Opens Settings and (on a phone) its Discord tab. */
+async function openDiscordSettings(page: Page) {
+  await page.evaluate(() => (window as G).__game.openSettings());
+  const tab = page.locator('.lr-settings-tab', { hasText: 'Discord' });
+  if (await tab.count()) await tab.click();
+  await expect(page.locator('.lr-sw-settings')).toBeVisible();
+}
+
+test.describe('desktop', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('end card: Link Discord, the reward on the card, then sign in and back', async ({
+    page,
+  }) => {
+    const problems = trackProblems(page);
+    await boot(page, '');
+    // Nothing waiting, not linked: the title stays quiet.
+    await waitFrames(page, 20);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+
+    // Seen through the first viewing (the run_completed event fires once, on the first finish).
+    await page.evaluate(
+      (all) => {
+        const g = (window as G).__game;
+        g.save.update((d: G) => {
+          d.flags.hallIntro = true;
+          d.settings.captionSpeed = 'instant';
+          d.progress.solved = all.filter((id: string) => id !== 'the-last-rune');
+        });
+        g.flow.continueGame();
+        g.flow.openPuzzle('the-last-rune');
+        g.flow.completePuzzle('the-last-rune');
+        g.flow.finishSolve();
+      },
+      MACHINE_IDS as unknown as string[],
+    );
+    // The event went through the seam with its facts.
+    const st = await fakeState(page);
+    const done = st.events.filter((e: G) => e.type === 'lastrune.run_completed');
+    expect(done).toHaveLength(1);
+    expect(done[0].payload).toMatchObject({ won: true, machines_solved: 16, machines: 16 });
+    expect(JSON.stringify(done[0].payload).length).toBeLessThan(4096);
+    // The reward comes back during the ending: no toast covers the scene.
+    await expect.poll(async () => (await fakeState(page)).pending.length).toBe(1);
+    await waitFrames(page, 30);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+
+    await skipToCard(page);
+    const line = page.locator('.lr-end-card .lr-end-sw');
+    await expect(line).toBeVisible();
+    await expect(line).toContainText('Rune-forged cape is waiting for you.');
+    // The line sits under the links and above the footer, clear of both.
+    const boxes = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return { join: r('.lr-end-join'), sw: r('.lr-end-sw'), foot: r('.lr-end-footer') };
+    });
+    expect(boxes.sw.top).toBeGreaterThanOrEqual(boxes.join.bottom);
+    expect(boxes.sw.bottom).toBeLessThanOrEqual(boxes.foot.top);
+    expect(boxes.sw.bottom).toBeLessThanOrEqual(720);
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-endcard-waiting.png' });
+
+    // Link Discord: a short confirm says where you go and that you come back.
+    await line.getByRole('button', { name: 'Link Discord' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Link Discord' });
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toContainText('come straight back');
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-confirm.png' });
+    // Cancel changes nothing.
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dlg).toBeHidden();
+    await line.getByRole('button', { name: 'Link Discord' }).click();
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Go to Discord' }).click(),
+    ]);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title', null, {
+      timeout: 30_000,
+    });
+    // Back: linked, and the reward that was waiting is claimed.
+    await expect(page.locator('.tc-toast', { hasText: 'Discord linked as Tinker.' })).toBeVisible();
+    await expect(
+      page.locator('.tc-toast', { hasText: 'Rune-forged cape added to your Stormwatch wardrobe.' }),
+    ).toBeVisible();
+    expect(page.url()).not.toContain('sw_session');
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-linked-toasts.png' });
+    expect((await fakeState(page)).owned).toHaveLength(1);
+    // The save (the finish) survived the round trip.
+    const completed = await page.evaluate(() => (window as G).__game.save.get().stats.completedAt);
+    expect(completed).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+
+  test('a reward waiting: a calm note on the title once, and in Settings; gone once linked', async ({
+    page,
+  }) => {
+    await boot(page, '&sw_pending=1');
+    const note = page.locator('.tc-toast', { hasText: 'You have a reward waiting.' });
+    await expect(note).toBeVisible();
+    await expect(note.getByRole('button', { name: 'Link Discord' })).toBeVisible();
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-pending-note.png' });
+    await openDiscordSettings(page);
+    const sec = page.locator('.lr-sw-settings');
+    await expect(sec).toContainText('Rune-forged cape is waiting for you.');
+    await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeVisible();
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-pending.png' });
+    // Link from Settings; back on the title, linked: no note, Settings shows the name.
+    await sec.getByRole('button', { name: 'Link Discord' }).click();
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Go to Discord' }).click(),
+    ]);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(page.locator('.tc-toast', { hasText: 'Discord linked' })).toBeVisible();
+    await waitFrames(page, 20);
+    await expect(note).toHaveCount(0);
+    await page.evaluate(() => (window as G).__game.ui.toasts.clear());
+    await openDiscordSettings(page);
+    await expect(sec).toContainText('Linked as Tinker.');
+    await expect(sec).not.toContainText('waiting');
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-linked.png' });
+    // Unlink: back to the Link button, with a plain toast.
+    await sec.getByRole('button', { name: 'Unlink' }).click();
+    await expect(page.locator('.tc-toast', { hasText: 'Discord unlinked.' })).toBeVisible();
+    await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeVisible();
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-unlinked.png' });
+  });
+
+  test('linked at the finish: the card names the reward; no note ever shows', async ({ page }) => {
+    await boot(page, '&sw_linked=1&sw_name=Rook');
+    await waitFrames(page, 20);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+    await toEndCard(page);
+    await skipToCard(page);
+    const line = page.locator('.lr-end-card .lr-end-sw');
+    await expect(line).toContainText('Rune-forged cape added to your Stormwatch wardrobe.');
+    await expect(line.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-endcard-linked.png' });
+  });
+
+  test('a sign-in that comes back with an error says so plainly', async ({ page }) => {
+    await boot(page, '&sw_fail=access_denied');
+    await openDiscordSettings(page);
+    await page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }).click();
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Go to Discord' }).click(),
+    ]);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(
+      page.locator('.tc-toast', { hasText: 'Discord sign-in was cancelled. Nothing changed.' }),
+    ).toBeVisible();
+    expect(page.url()).not.toContain('sw_error');
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-error.png' });
+    // Other codes read as a temporary failure.
+    await page.goto(`${DEV_URL}?sw=fake#sw_error=server_error`);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(
+      page.locator('.tc-toast', { hasText: 'Couldn’t link Discord just now.' }),
+    ).toBeVisible();
+  });
+});
+
+const DEVICES = [
+  {
+    name: 'ipad',
+    viewport: { width: 1180, height: 820 },
+    touch: true,
+    mobile: false,
+    inset: 0,
+    dpr: 2,
+  },
+  {
+    name: 'phone',
+    viewport: { width: 844, height: 390 },
+    touch: true,
+    mobile: true,
+    inset: 47,
+    dpr: 3,
+  },
+  {
+    name: 'short',
+    viewport: { width: SHORT_PHONE.width, height: SHORT_PHONE.height },
+    touch: true,
+    mobile: true,
+    inset: SHORT_PHONE.inset,
+    dpr: SHORT_PHONE.dpr,
+  },
+] as const;
+
+for (const d of DEVICES) {
+  test.describe(d.name, () => {
+    test.use({
+      viewport: d.viewport,
+      hasTouch: d.touch,
+      isMobile: d.mobile,
+      deviceScaleFactor: d.dpr,
+    });
+
+    test(`the end card line and Settings' Discord section fit (${d.viewport.width}×${d.viewport.height})`, async ({
+      page,
+    }) => {
+      if (d.inset) {
+        await page.addInitScript((px) => {
+          const s = document.createElement('style');
+          s.textContent = `#app { left: ${px}px !important; right: ${px}px !important; }`;
+          document.addEventListener('DOMContentLoaded', () => document.head.append(s));
+        }, d.inset);
+      }
+      await boot(page, '&sw_pending=1');
+      await page.evaluate(() =>
+        document.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+        ),
+      );
+      await expect(page.locator('.tc-toast', { hasText: 'reward waiting' })).toBeVisible();
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-pending-note.png` });
+      await page.evaluate(() => (window as G).__game.ui.toasts.clear());
+
+      await toEndCard(page);
+      await skipToCard(page);
+      const line = page.locator('.lr-end-card .lr-end-sw');
+      await expect(line).toContainText('waiting for you');
+      // Every end-card control: on screen inside the safe area, ≥40 drawn, none overlapping.
+      const phone = d.mobile;
+      const short = d.viewport.height < 300;
+      const out = await page.evaluate(
+        ({ phone, short }) => {
+          const app = document.querySelector('#app')!.getBoundingClientRect();
+          const els = [
+            ...document.querySelectorAll<HTMLElement>(
+              '.lr-end-card a, .lr-end-card button, .lr-end-sw-text',
+            ),
+          ].filter((e) => e.getBoundingClientRect().width > 0);
+          const boxes = els.map((e) => ({ name: e.className, r: e.getBoundingClientRect() }));
+          const bad: string[] = [];
+          for (const b of boxes) {
+            if (
+              b.r.left < app.left - 0.5 ||
+              b.r.right > app.right + 0.5 ||
+              b.r.top < app.top - 0.5 ||
+              b.r.bottom > app.bottom + 0.5
+            ) {
+              // Pre-existing, not Stormwatch's: on the 270 px phone Back to the hall already ends
+              // below the screen on main (reported to the PM). The line must not push it further.
+              if (!(short && b.name.includes('lr-end-back'))) bad.push(`outside: ${b.name}`);
+            }
+            // Phone CSS px; on the short phone it is an inline link (44 px finger target).
+            if (phone && !short && b.name.includes('lr-end-sw-link') && b.r.height < 39.5)
+              bad.push(`small: ${b.name}`);
+          }
+          for (let i = 0; i < boxes.length; i++)
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i]!.r;
+              const c = boxes[j]!.r;
+              const inside = els[i]!.contains(els[j]!) || els[j]!.contains(els[i]!);
+              if (
+                !inside &&
+                a.left < c.right - 0.5 &&
+                c.left < a.right - 0.5 &&
+                a.top < c.bottom - 0.5 &&
+                c.top < a.bottom - 0.5
+              )
+                bad.push(`overlap: ${boxes[i]!.name} / ${boxes[j]!.name}`);
+            }
+          const text = document.querySelector<HTMLElement>('.lr-end-sw-text')!;
+          if (text.scrollWidth > text.clientWidth + 1) bad.push('the line is cut off');
+          if (short) {
+            const back = document.querySelector('.lr-end-back')!.getBoundingClientRect();
+            // Same place as without the line (baseline on main: Back's top at 258 px).
+            if (back.top > 258.5) bad.push(`Back pushed down to ${back.top}`);
+          }
+          return bad;
+        },
+        { phone, short },
+      );
+      expect(out).toEqual([]);
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-endcard-waiting.png` });
+
+      // Back to the hall, Settings → Discord.
+      await page.evaluate(() => (window as G).__game.flow.finishEnding());
+      await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+      await openDiscordSettings(page);
+      const sec = page.locator('.lr-sw-settings');
+      await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeInViewport();
+      await expect(sec).toContainText('waiting for you');
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-settings.png` });
+    });
+  });
+}
+
+test('shipped default (no hub, preview build): no Stormwatch controls and no off-origin request', async ({
+  page,
+}) => {
+  const origin = new URL(PREVIEW_URL).origin;
+  const off: string[] = [];
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!/^(data|blob):/.test(u) && new URL(u).origin !== origin) off.push(u);
+  });
+  // Even asked for the fake: production builds don't contain it.
+  await page.goto(`${PREVIEW_URL}/?sw=fake&sw_pending=1#sw_session=x`);
+  await expect(page.locator('[data-action="settings"]').first()).toBeVisible({ timeout: 30_000 });
+  await page.locator('[data-action="settings"]').first().click();
+  await expect(page.locator('.lr-settings')).toBeVisible();
+  await expect(page.locator('.lr-sw-settings, .lr-sw-link, .lr-end-sw')).toHaveCount(0);
+  await expect(page.locator('.tc-toast')).toHaveCount(0);
+  expect(off).toEqual([]);
+});

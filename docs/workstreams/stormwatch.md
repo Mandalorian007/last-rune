@@ -1,0 +1,70 @@
+# Workstream: stormwatch (D-055 game side: run events and optional Discord linking)
+
+D-055: Last Rune reports facts (a run started, a run finished) to the Stormwatch hub, and a player can link Discord so rewards land in their Stormwatch wardrobe. The engine packages (`@thunderclap-engine/engine/events`, `@thunderclap-engine/stormwatch`) are not published yet. So this workstream builds the game side against a game-side seam: a no-op client (the shipped default, hub URL null) and a local fake for dev and e2e. The contract is in the stormwatch repo, `docs/game-events.md`.
+
+## Scope
+- The seam (`games/last-rune/stormwatch/`). Swapping in the real package is a one-file change (`stormwatch/index.ts`).
+- `lastrune.run_started` / `lastrune.run_completed`, fired from the flow through the seam only.
+- UX (D-027: clear, quiet, never naggy):
+  - Link Discord on the end card and in Settings;
+  - the linked state;
+  - the reward toast;
+  - the "reward waiting" note;
+  - the sign-in round trip, including errors.
+- e2e on the fake, and zero network with the default null hub.
+
+## Done when
+- With `STORMWATCH_HUB_URL = null` (committed), the game shows no Stormwatch UI and makes no request off its origin through a full run.
+- The fake drives every state in e2e on desktop, iPad, the phone and the short phone, with zero layout warnings.
+- `pnpm check` and `pnpm build` pass, as do the touched e2e specs, layout-fit, hardening and mobile-ending.
+- Commit to `ws/stormwatch` and never merge. Log here.
+
+## Log
+- 2026-12-02: built. Everything is on `ws/stormwatch`.
+  - **Seam:** `stormwatch/client.ts` holds the types. `noop.ts`, `fake.ts` (dev only, `?sw=fake`), `config.ts` (`STORMWATCH_HUB_URL = null`, `STORMWATCH_GAME_ID = 'lastrune'`), `index.ts` (the one swap point).
+    - Nothing else imports an implementation.
+    - The fake is gated by `import.meta.env.DEV`, so production builds drop it. A clean `vite build` contains neither the fake nor `__game`.
+  - **Events:** the flow (`game/flow.ts`) takes an `EventSink` as its 5th constructor argument.
+    - `newGame()` emits `lastrune.run_started` with `{ machines: 16 }`.
+    - The first finish (when `completedAt` was 0) emits `lastrune.run_completed` with these fields:
+      - `won: true`
+      - `ending: 'door'`
+      - `machines_solved`
+      - `machines`
+      - `duration_ms`
+      - `play_seconds`
+      - `attempts`
+      - `breakers_tripped`
+      - `journal_pages`
+    - The payload is about 200 bytes, far under the 4 KiB limit. It is never re-sent on a replay. A unit test is in `flow.test.ts`.
+  - **UI** (`ui/stormwatch-ui.ts`, copy in `content/stormwatch.ts`, plain words with no lore per D-005/D-032):
+    - **End card:** a single quiet line under the Join and Ko-fi links. Unlinked it reads "Rewards go to your Stormwatch wardrobe." with a [Link Discord] button. When a reward is waiting it reads "Rune-forged cape is waiting for you." Linked, it reads "Linked as X." or "Rune-forged cape added to your Stormwatch wardrobe." On phones the line spans both grid columns in one row of 40 CSS px. On the short phone (under 300 px tall) it takes the closing line's place as a single text row with an inline, underlined Link Discord (its finger target is still 44 px), so it adds no height.
+    - **Settings:** a "Discord" section. On desktop it sits in column 1 under Graphics; on phones it gets a third tab, "Discord". Unlinked shows the pitch, the waiting line and Link Discord. Linked shows "Linked as X." and Unlink, which brings a toast and keeps the rewards.
+    - **Link Discord:** a short confirm ("You'll sign in with Discord, then come straight back here. Your progress is saved.", with Cancel and Go to Discord). Then the save flushes and `signIn()` runs.
+    - **Boot:** `completeSignIn()` runs first.
+      - Success shows "Discord linked as X." plus a toast for each claimed reward.
+      - `#sw_error` shows a plain toast: "cancelled" for `access_denied`/`cancelled`, otherwise "Couldn't link Discord just now. You can try again from Settings."
+      - Then an unlinked player with a pending grant gets the calm note once per session: "You have a reward waiting. Link Discord to claim it." with [Link Discord].
+    - **Rewards during the ending:** they never toast over the scene (the ending clears toasts anyway). They show on the end card instead.
+  - **e2e:** `tests/e2e/stormwatch.spec.ts` on the fake covers:
+    - the end card round trip;
+    - the pending note and Settings, linked and unlinked;
+    - linked at the finish;
+    - the error path;
+    - layout fit on iPad, phone and the short phone;
+    - the preview build with no hub: no controls, no off-origin request, even with `?sw=fake#sw_session=x`.
+    - `full-run.spec.ts` now also asserts zero off-origin requests and no Stormwatch controls across the whole keyboard run.
+  - **Screenshots** (in `docs/design/screens/local/`, not committed):
+    - **desktop 1280×720:** `sw-desktop-endcard-waiting`, `-endcard-linked`, `-confirm`, `-linked-toasts`, `-pending-note`, `-settings-pending`, `-settings-linked`, `-settings-unlinked`, `-error`;
+    - **iPad 1180×820, phone 844×390 (inset 47), short phone 852×270 (inset 59):** `sw-{ipad,phone,short}-pending-note`, `-endcard-waiting`, `-settings`;
+    - **baseline:** `sw-short-baseline-endcard` (main, no Stormwatch).
+    - Every Stormwatch toast carries `.lr-sw-toast` and is a compact 13.5 px on phones.
+  - **Note for whoever runs gates locally:** a shell that exports `NODE_ENV=development` makes `pnpm build` emit a dev bundle, with `__game` and the fake in it. CI is unaffected. Run builds with `env -u NODE_ENV`.
+
+### Proposals for the PM (not done here)
+1. **No hub means no UI.** While the URL is null, every Stormwatch control is hidden: a Link button that can't link would break D-027. So the shipped 1.x shows nothing until the real client lands with a URL.
+2. **Redirect, not popup.** Sign-in leaves the page and comes back to the title (the save is flushed first, and the confirm says so). A popup would keep the end card, but popups are blocked on iOS and in Discord Activities. Keep the redirect unless the engine's client prefers a popup.
+3. **Unclaimed vs claimed in one stream.** `onGrants` delivers both: claimed grants toast as "added"; unclaimed ones raise the waiting note. If the engine package splits these into two callbacks, only `index.ts` adapts.
+4. **Pre-existing, not from this branch: the end card on the short phone (852×270) already cuts off Back to the hall.** On main, Back spans 258–298 px on a 270 px screen (`sw-short-baseline-endcard.png`). `mobile-ending` never tests SHORT_PHONE. My line adds no height there, and the spec asserts Back stays put. The card itself needs a short-phone pass (card-fit follow-up).
+5. **Pre-existing: plain-string toasts on phones are 26 CSS px** (`.tc-overlay .tc-toast { font-size: 26px }` in ui/styles.ts has no phone override), so e.g. the save toasts wrap to several big lines. I only scoped a fix to Stormwatch toasts. A general `${C} .tc-toast` size is a one-liner if the PM wants it.
+6. **Copy says "wardrobe".** Confirm that this is the hub's user-facing word.

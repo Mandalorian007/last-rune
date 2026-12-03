@@ -386,6 +386,13 @@ const CSS = /* css */ `
 .tc-overlay .lr-settings .lr-note { font-size: 22px; color: var(--tc-color-warn); margin: 0; }
 .tc-overlay .lr-confirm { width: 720px; font-size: 28px; }
 .tc-overlay .lr-confirm .lr-row { display: flex; gap: 16px; justify-content: flex-end; margin-top: 24px; }
+
+/* ── Stormwatch (D-055): Settings' Discord section and the reward-waiting toast ── */
+.tc-overlay .lr-settings .lr-sw-settings .lr-note { font-size: 26px; color: var(--tc-color-text); }
+.tc-overlay .lr-settings .lr-sw-settings .lr-sw-waiting { color: var(--tc-color-accent); }
+.tc-overlay .lr-settings .lr-sw-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tc-overlay .lr-sw-toast { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.tc-overlay .lr-sw-toast .tc-button { font-size: 22px; min-height: 44px; padding: 0 18px; }
 `;
 
 let injected: WeakSet<Document> | null = null;

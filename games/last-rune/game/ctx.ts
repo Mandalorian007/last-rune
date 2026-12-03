@@ -54,11 +54,13 @@ import { HALL_PHONE_CSS } from '../scenes/hall/hall-phone-styles';
 import { JOURNAL_PHONE_CSS } from '../scenes/journal/journal-phone-styles';
 import { TITLE_PHONE_CSS } from '../scenes/title/title-phone-styles';
 import { TITLE_UPRIGHT, type ViewContext, type ViewCue, type ViewFactories } from '../scenes/views';
+import { createStormwatchClient } from '../stormwatch';
 import { CHROME_LAYOUT, createGameChrome } from '../ui/chrome';
 import { Codex } from '../ui/codex';
 import { Fuse } from '../ui/fuse';
 import { Hud } from '../ui/hud';
 import { openSettings } from '../ui/settings-panel';
+import { createStormwatchUi, type StormwatchUi } from '../ui/stormwatch-ui';
 import { ensureGameStyles } from '../ui/styles';
 import { type Action, BINDINGS } from './actions';
 import { GameFlow, type SolveMoment } from './flow';
@@ -145,6 +147,8 @@ export interface GameCtx extends LastRuneEngine {
   /** Art swap-in points (see scenes/views.ts). */
   readonly views: ViewFactories;
   readonly viewContext: ViewContext;
+  /** Stormwatch linking (D-055): Link Discord, reward toasts. Inert while no hub is set. */
+  readonly stormwatch: StormwatchUi;
   sfx(name: UiSound, gain?: number): void;
   /** Story tier from the save (1..4, see rules/progression `storyTier`). */
   tier(): number;
@@ -353,13 +357,30 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
       setFill(state);
       return make(...a);
     };
-  const flow = new GameFlow<GameScene>(stack, save, {
-    title: entering('title', scenes.title),
-    hall: entering('hall', scenes.hall),
-    puzzle: entering('puzzle', scenes.puzzle),
-    solve: entering('solve', scenes.solve),
-    journal: scenes.journal && entering('journal', scenes.journal),
-    ending: scenes.ending && entering('ending', scenes.ending),
+  // Stormwatch (D-055): the flow reports facts through it; with no hub set it is a no-op.
+  const swClient = createStormwatchClient();
+  const flow = new GameFlow<GameScene>(
+    stack,
+    save,
+    {
+      title: entering('title', scenes.title),
+      hall: entering('hall', scenes.hall),
+      puzzle: entering('puzzle', scenes.puzzle),
+      solve: entering('solve', scenes.solve),
+      journal: scenes.journal && entering('journal', scenes.journal),
+      ending: scenes.ending && entering('ending', scenes.ending),
+    },
+    Date.now,
+    swClient,
+  );
+  const stormwatch = createStormwatchUi({
+    client: swClient,
+    ui,
+    flush: () => {
+      flow.commitPlayTime();
+      save.flush();
+    },
+    scene: () => flow.state,
   });
 
   const doOpenSettings = () =>
@@ -369,6 +390,7 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
       save,
       settings,
       host,
+      account: () => stormwatch.settingsSection(),
       onProgressReplaced: (why) => {
         fuse.hush();
         if (why === 'import') {
@@ -491,6 +513,7 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
     flow,
     views,
     viewContext,
+    stormwatch,
     sfx,
     tier,
     setMood,
@@ -518,4 +541,6 @@ export function startGame(ctx: GameCtx): void {
   ctx.flow.start();
   ctx.loop.start();
   ctx.surface.canvas.focus();
+  // A Discord sign-in that just came back (`#sw_session` / `#sw_error`); a no-op without a hub.
+  void ctx.stormwatch.boot();
 }

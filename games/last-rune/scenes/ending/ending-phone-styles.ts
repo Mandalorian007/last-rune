@@ -320,4 +320,30 @@ ${P} .lr-end-card { top: calc(${CT} + ${cpx(154)}); }
   ${P} .lr-end-card { top: calc(${CT} + ${cpx(137)}); }
 }
 /* end mobile-7-ending */
+
+/* stormwatch (D-055): the Link Discord line, one grid row across both columns, under Ko-fi. */
+${P} .lr-end-card .lr-end-sw {
+  grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; gap: ${cpx(8)};
+  padding: 0 0 0 ${cpx(10)}; border-radius: ${cpx(10)}; border-width: 1px; min-height: ${cpx(40)}; box-sizing: border-box;
+}
+${P} .lr-end-card .lr-end-sw:not(:has(button)) { justify-content: center; padding: 0 ${cpx(10)}; }
+${P} .lr-end-sw-text { font-size: ${tpx(12.5)}; line-height: 1.2; }
+${P} .lr-end-sw-text[data-reward]::before { margin-right: ${cpx(5)}; }
+${P} .lr-end-sw .lr-end-sw-link {
+  min-height: ${cpx(40)}; box-sizing: border-box; padding: 0 ${cpx(12)}; font-size: ${tpx(12.5)}; border-width: 1px;
+  border-radius: ${cpx(10)}; white-space: nowrap; flex: none;
+}
+/* The short phone (852×270 in a browser with its bars): no room for another row. The line takes
+   the closing line's place, as one row of text with an inline Link Discord (the 44 px finger
+   target still comes from the phone hit-area rule). */
+@media (max-height: 300px) {
+  ${P} .lr-end-card:has(.lr-end-sw) .lr-end-footer { display: none; }
+  ${P} .lr-end-card .lr-end-sw {
+    justify-self: center; justify-content: center; min-height: 0; padding: 0; background: none; border: 0;
+  }
+  ${P} .lr-end-sw .lr-end-sw-link {
+    min-height: 0; padding: 0; border: 0; background: none; text-decoration: underline;
+    text-underline-offset: ${cpx(2)}; color: #ffd27a;
+  }
+}
 `;
