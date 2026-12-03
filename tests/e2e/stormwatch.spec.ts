@@ -14,6 +14,10 @@ import { SHORT_PHONE } from './phones';
 //    hidden once linked. Linked: Settings shows the name and Unlink.
 //  - A sign-in that comes back with `#sw_error` says so plainly.
 //  - The end card line and Settings' Discord tab fit the phones (including the short one).
+//  - The desktop app's browser sign-in (`sw_method=browser`, as the Electron shell answers
+//    `signInMethod()`): Discord opens in the system browser and the game shows "Finish signing
+//    in in your browser…" with Cancel until the hub says it is done; blocked opens, a hub that
+//    can't begin, a sign-in resumed after a restart, and a link that ended elsewhere.
 
 // biome-ignore lint/suspicious/noExplicitAny: dev handle
 type G = any;
@@ -23,6 +27,23 @@ test.setTimeout(240_000);
 const FAKE_KEY = 'thunderclap:last-rune:sw-fake';
 /** ui/stormwatch-ui.ts NOTE_KEY: when the "reward waiting" note last showed, for what. */
 const NOTE_KEY = 'thunderclap:last-rune:sw-noted';
+/** stormwatch/fake.ts FAKE_BROWSER_KEY: the fake browser sign-in; the test finishes it here. */
+const BROWSER_KEY = 'thunderclap:last-rune:sw-fake-browser';
+
+/** The fake browser sign-in's state, as the game's poll sees it. */
+const browserState = (page: Page) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), BROWSER_KEY);
+/** What the player does in the browser, as the hub would report it (once the sign-in began). */
+async function finishInBrowser(
+  page: Page,
+  outcome: { status: 'linked' } | { status: 'error'; code: string },
+) {
+  await expect.poll(async () => (await browserState(page))?.status).toBe('waiting');
+  await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [
+    BROWSER_KEY,
+    outcome,
+  ] as const);
+}
 
 async function boot(page: Page, query: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -325,7 +346,167 @@ test.describe('desktop', () => {
     await expect(
       page.locator('.tc-toast', { hasText: 'Couldn’t link Discord just now.' }),
     ).toBeVisible();
+    // A crafted link carrying someone else's session is refused, without jargon.
+    await page.goto(`${DEV_URL}?sw=fake&again=1#sw_error=wrong_player`);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(
+      page.locator('.tc-toast', { hasText: 'wasn’t started on this device' }),
+    ).toBeVisible();
   });
+});
+
+test.describe('desktop app: sign-in in the system browser', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  /** From Settings: Link Discord, then the confirm's "Open my browser". */
+  async function startLink(page: Page, shot?: string) {
+    await page.evaluate(() => (window as G).__game.ui.toasts.clear());
+    await openDiscordSettings(page);
+    await page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Link Discord' });
+    await expect(confirm).toContainText('Discord sign-in opens in your web browser.');
+    await expect(confirm).not.toContainText('come straight back');
+    if (shot) await page.screenshot({ path: `docs/design/screens/local/${shot}` });
+    await confirm.getByRole('button', { name: 'Open my browser' }).click();
+  }
+
+  const panel = (page: Page) => page.locator('.lr-sw-wait');
+
+  test('Link Discord opens the browser, says to finish there, and links when done', async ({
+    page,
+  }) => {
+    const problems = trackProblems(page);
+    await boot(page, '&sw_method=browser&sw_pending=1');
+    const url = page.url();
+    await startLink(page, 'sw-desktop-browser-confirm.png');
+    // Plain about what is happening and what to do; Cancel is right there.
+    await expect(panel(page).locator('.lr-sw-wait-title')).toHaveText(
+      'Finish signing in in your browser…',
+    );
+    await expect(panel(page)).toContainText('This links by itself once you’re done.');
+    await expect(panel(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(page.getByRole('dialog', { name: 'Link Discord' })).toHaveCount(1);
+    expect(await browserState(page)).toEqual({ status: 'waiting', opened: 1 });
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-browser-waiting.png' });
+    // Waiting doesn't time out on its own in a few seconds, and the page never leaves.
+    await waitFrames(page, 60);
+    await expect(panel(page)).toBeVisible();
+
+    await finishInBrowser(page, { status: 'linked' });
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator('.tc-toast')).toHaveText(
+      'Discord linked as Tinker. Cloak of the Last Rune added to your Stormwatch wardrobe.',
+    );
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-browser-linked.png' });
+    expect(page.url()).toBe(url);
+    await expect(page.locator('.lr-sw-settings')).toContainText('Linked as Tinker.');
+    expect(await browserState(page)).toBeNull();
+    expect(problems).toEqual([]);
+  });
+
+  test('Cancel (or Escape) stops waiting and changes nothing', async ({ page }) => {
+    await boot(page, '&sw_method=browser&sw_pending=1');
+    await startLink(page);
+    await expect(panel(page)).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    expect(await browserState(page)).toBeNull();
+    // Their own Cancel: no toast to tell them what they just did.
+    await waitFrames(page, 20);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+    await expect(
+      page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }),
+    ).toBeVisible();
+
+    await page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }).click();
+    await page.getByRole('button', { name: 'Open my browser' }).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
+    expect(await browserState(page)).toBeNull();
+    expect((await fakeState(page)).session).toBeNull();
+  });
+
+  test('a sign-in that fails in the browser says why, plainly', async ({ page }) => {
+    await boot(page, '&sw_method=browser');
+    await startLink(page);
+    await finishInBrowser(page, { status: 'error', code: 'access_denied' });
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator('.tc-toast')).toHaveText(
+      'Discord sign-in was cancelled. Nothing changed.',
+    );
+    await startLink(page);
+    await finishInBrowser(page, { status: 'error', code: 'wrong_player' });
+    await expect(page.locator('.tc-toast')).toHaveText(
+      'That sign-in wasn’t started on this device, so it wasn’t used. Nothing changed.',
+    );
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-browser-error.png' });
+    await startLink(page);
+    await finishInBrowser(page, { status: 'error', code: 'expired' });
+    await expect(page.locator('.tc-toast')).toContainText('took too long');
+  });
+
+  test('the browser did not open: a button opens it from the panel', async ({ page }) => {
+    await boot(page, '&sw_method=browser&sw_blocked=1');
+    await startLink(page);
+    await expect(panel(page)).toContainText('Your browser didn’t open.');
+    const open = panel(page).getByRole('button', { name: 'Open sign-in' });
+    await expect(open).toBeFocused();
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-browser-blocked.png' });
+    await open.click();
+    await expect(open).toHaveCount(0);
+    await expect(panel(page)).toContainText('This links by itself once you’re done.');
+    expect(await browserState(page)).toEqual({ status: 'waiting', opened: 1 });
+  });
+
+  test('the hub cannot start a sign-in: the panel goes, a plain toast says so', async ({
+    page,
+  }) => {
+    await boot(page, '&sw_method=browser&sw_begin_fail=1');
+    await startLink(page);
+    await expect(page.locator('.tc-toast')).toHaveText(
+      'Couldn’t link Discord just now. You can try again from Settings.',
+    );
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('closed mid sign-in: the next start keeps waiting for it', async ({ page }) => {
+    await boot(page, '&sw_method=browser&sw_pending=1');
+    await startLink(page);
+    await expect(panel(page).locator('.lr-sw-wait-title')).toHaveText(
+      'Finish signing in in your browser…',
+    );
+    await page.reload();
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+    await expect(panel(page).locator('.lr-sw-wait-title')).toHaveText(
+      'Finish signing in in your browser…',
+    );
+    // No "reward waiting" note on top of it.
+    await waitFrames(page, 30);
+    await expect(page.locator('.tc-toast')).toHaveCount(0);
+    await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-browser-resumed.png' });
+    await finishInBrowser(page, { status: 'linked' });
+    await expect(page.locator('.tc-toast')).toContainText('Discord linked as Tinker.');
+  });
+});
+
+test('a link that ended on another device (stale session) is said once, then quiet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await boot(page, '&sw_linked=1&sw_ended=1');
+  await expect(page.locator('.tc-toast')).toHaveText(
+    'Discord is no longer linked here. You can link it again from Settings.',
+  );
+  await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-ended.png' });
+  await openDiscordSettings(page);
+  await expect(
+    page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }),
+  ).toBeVisible();
+  await page.reload();
+  await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+  await waitFrames(page, 30);
+  await expect(page.locator('.tc-toast')).toHaveCount(0);
 });
 
 const DEVICES = [
@@ -362,6 +543,34 @@ for (const d of DEVICES) {
       hasTouch: d.touch,
       isMobile: d.mobile,
       deviceScaleFactor: d.dpr,
+    });
+
+    test(`the app's "finish in your browser" panel fits (${d.viewport.width}×${d.viewport.height})`, async ({
+      page,
+    }) => {
+      // The phone app (Capacitor) signs in through the system browser too.
+      await boot(page, '&sw_method=browser&sw_blocked=1');
+      await openDiscordSettings(page);
+      await page.locator('.lr-sw-settings').getByRole('button', { name: 'Link Discord' }).click();
+      await page.getByRole('button', { name: 'Open my browser' }).click();
+      const wait = page.locator('.lr-sw-wait');
+      await expect(wait).toHaveAttribute('data-state', 'blocked');
+      // Whole on screen (its buttons are the same game buttons as every confirm's).
+      const out = await page.evaluate(() => {
+        const vw = innerWidth;
+        const vh = innerHeight;
+        const bad: string[] = [];
+        for (const e of document.querySelectorAll<HTMLElement>(
+          '.lr-sw-wait button, .lr-sw-wait-title, .lr-sw-wait-hint',
+        )) {
+          const r = e.getBoundingClientRect();
+          if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+            bad.push(`outside: ${e.className}`);
+        }
+        return bad;
+      });
+      expect(out).toEqual([]);
+      await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-browser-blocked.png` });
     });
 
     test(`the end card line and Settings' Discord section fit (${d.viewport.width}×${d.viewport.height})`, async ({

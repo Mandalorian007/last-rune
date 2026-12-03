@@ -38,11 +38,38 @@ export const SW_COPY = {
   unlinkedToast: 'Discord unlinked. Rewards you have stay in your wardrobe.',
   /** Unlink couldn't reach the hub: nothing changed. */
   unlinkError: 'Couldn’t unlink just now. Try again in a moment.',
-  /** `#sw_error` codes, said plainly. */
-  error: (code: string) =>
-    code === 'access_denied' || code === 'cancelled'
-      ? 'Discord sign-in was cancelled. Nothing changed.'
-      : 'Couldn’t link Discord just now. You can try again from Settings.',
+  /** Desktop (and other builds that sign in through the system browser): the confirm's body. */
+  confirmBodyBrowser:
+    'Rewards go to your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord. Discord sign-in opens in your web browser. Finish there, then come back here. Your progress is saved.',
+  confirmGoBrowser: 'Open my browser',
+  /** The waiting panel while the browser sign-in is under way. */
+  waitStarting: 'Opening your browser…',
+  waitTitle: 'Finish signing in in your browser…',
+  waitHint: 'Sign in with Discord there. This links by itself once you’re done.',
+  /** The browser didn't open (a web page outside a tap): the player opens it from here. */
+  waitBlocked: 'Your browser didn’t open. Use the button to open Discord sign-in.',
+  waitOpen: 'Open sign-in',
+  /** A link from an earlier visit that the hub no longer honours (unlinked elsewhere, expired). */
+  endedToast: 'Discord is no longer linked here. You can link it again from Settings.',
+  /** Sign-in error codes (`#sw_error`, a browser sign-in's outcome), said plainly. */
+  error: (code: string) => {
+    switch (code) {
+      case 'access_denied':
+      case 'cancelled':
+        return 'Discord sign-in was cancelled. Nothing changed.';
+      case 'expired':
+      case 'state_expired':
+        return 'Discord sign-in took too long, so it stopped. Nothing changed. You can try again from Settings.';
+      case 'wrong_player':
+        return 'That sign-in wasn’t started on this device, so it wasn’t used. Nothing changed.';
+      case 'already_linked':
+        return 'This game is already linked to a different Discord account. Nothing changed.';
+      case 'bad_state':
+        return 'Sign-in finished in a different browser. Try again from Settings and finish in the browser that opens.';
+      default:
+        return 'Couldn’t link Discord just now. You can try again from Settings.';
+    }
+  },
 } as const;
 
 /** The rewards to say in one line: wardrobe pieces and achievements, by title. */

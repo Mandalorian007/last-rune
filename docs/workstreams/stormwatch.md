@@ -139,3 +139,47 @@ Replaces the stand-in with the engine packages: `@thunderclap-engine/stormwatch`
   - a stale session dropped on boot;
   - unlink on 401 vs offline.
 - **Turning it on** (not in this branch; it needs a PM decision): set `STORMWATCH_HUB_URL` in `stormwatch/config.ts` to the hub. The hub's manifest for `lastrune` must list the game's origin(s) as `return_to` origins, and the hub must allow CORS from them.
+
+### Rebased and caught up with the engine (2026-12-02, second pass)
+
+Rebased onto `main` 17195d3, which brought achievements, the UX review fixes and remembered notes. Conflicts were resolved in main's favour: XP grants stay quiet (`shown()`), the one-line reward summaries stay, and the linked toast is single. The earlier bullet above about "+50 Stormwatch XP." toasts is superseded, and so is the 45d8448 commit message. XP never toasts. `SW_COPY.xpAdded` reads "+10 game XP" and is kept for when a line needs it.
+
+Developed against tarballs packed (`pnpm pack`, per the engine's docs/releasing.md) from a scratch copy of thunderclap-engine `main` 31ebe59. In that copy only, engine was set to 2.1.0, host-electron to 0.4.0, and stormwatch was 0.1.0. They were installed in this worktree only and never committed. The branch's `package.json` names the npm versions.
+
+- **`X-Player-Key`**: `createStormwatch` sends it on events itself. `real.test.ts` asserts the header, and that the body never carries the key.
+- **Browser sign-in (desktop and app builds)**:
+  - The seam gained `signInMethod()`, `beginBrowserSignIn()` and `resumeBrowserSignIn()`, with a `BrowserSignIn` that has `open`, `wait` and `cancel`. The real client maps these onto the package, and the fake follows `sw_method=browser`, `sw_blocked=1` and `sw_begin_fail=1`.
+  - On Electron or Capacitor, Link Discord's confirm says "Discord sign-in opens in your web browser. Finish there, then come back here." and offers **Open my browser**.
+  - A modal panel then shows three pulsing dots and "Finish signing in in your browser…", with "Sign in with Discord there. This links by itself once you’re done." and **Cancel** focused.
+  - Cancel or Escape cancels the claim quietly.
+  - If the open is blocked, the panel says so and offers **Open sign-in**.
+  - If the hub can't begin, the panel closes and a plain toast says so.
+  - If the game closes mid sign-in, it resumes waiting on the next start, and no reward note shows on top.
+  - When the sign-in finishes, the usual "Discord linked as X. …" toast appears, including what linking claimed.
+- **New errors, said plainly**:
+  - `wrong_player`: "That sign-in wasn’t started on this device, so it wasn’t used. Nothing changed."
+  - `stale_session`, `bad_session` or `session_expired` on boot become the seam's `{status:'ended'}`, which says "Discord is no longer linked here. You can link it again from Settings." once.
+  - Also covered: `expired` and `state_expired` ("took too long"), `bad_state` ("finished in a different browser") and `already_linked`.
+- **Electron `connect`**:
+  - `package.json` has `thunderclap.desktop.connect: []`.
+  - `scripts/desktop/connect.mjs` derives the list from `STORMWATCH_HUB_URL`: `[]` while it is null, `[origin]` for an https URL. It refuses http and relative URLs.
+  - `--check` runs in `prePackage`. `scripts/desktop/connect.test.ts`, which is in `pnpm check`, fails if someone sets the hub URL without running `node scripts/desktop/connect.mjs`.
+- **Tests**:
+  - `real.test.ts` has 20 tests, including wrong_player, stale → ended, the full browser flow, cancel, resume, a refused claim, a blocked open and an offline begin.
+  - `content/stormwatch.test.ts` checks that the error copy contains no raw codes.
+  - `tests/e2e/stormwatch.spec.ts` has 21 tests. The desktop app suite covers link, cancel and Escape, the three error codes, blocked, begin fail, resume and ended. It also checks that the panel fits on iPad, the phone and the short phone.
+  - Screenshots are in `docs/design/screens/local/`: `sw-desktop-browser-{confirm,waiting,blocked,linked,error,resumed}.png`, `sw-desktop-ended.png` and `sw-{ipad,phone,short}-browser-blocked.png`.
+
+**Engine gap (upstream):** host-electron's `desktop.connect` exists on thunderclap-engine `main` but is still versioned 0.3.1 there. The npm 0.3.1 predates it, so it needs a release, assumed here to be **0.4.0**. If it ships under another number, change `^0.4.0` in `package.json` to match.
+
+#### Finish after publish (engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0 on npm)
+
+1. In the worktree, check `pnpm view @thunderclap-engine/engine@2.1.0 version`, `pnpm view @thunderclap-engine/host-electron@0.4.0 version` and `pnpm view @thunderclap-engine/stormwatch@0.1.0 version`. If a number differs, fix the ranges in `package.json`.
+2. Run `pnpm install`, which regenerates `pnpm-lock.yaml` from npm. Confirm that `git diff pnpm-lock.yaml` names only registry tarballs, with no `file:` entries.
+3. Run the gates:
+   - `pnpm check`
+   - `env -u NODE_ENV pnpm build`
+   - `env -u NODE_ENV pnpm exec playwright test tests/e2e/stormwatch.spec.ts tests/e2e/layout-fit.spec.ts tests/e2e/title.spec.ts`
+   - Optionally `pnpm test:e2e:desktop`.
+4. Run `git add pnpm-lock.yaml && git commit -m "deps: lockfile for engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0"`, then merge.
+5. Turning the hub on is a separate step and needs a PM decision. Set `STORMWATCH_HUB_URL` in `config.ts`, then run `node scripts/desktop/connect.mjs` and commit the `package.json` change. The hub's manifest must list the web origin(s) as `return_to` and allow CORS from them.

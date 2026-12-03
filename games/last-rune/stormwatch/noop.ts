@@ -7,7 +7,10 @@ import type { StormwatchClient } from './client';
 export const noopClient: StormwatchClient = {
   enabled: false,
   emit: () => {},
+  signInMethod: () => 'redirect',
   signIn: () => {},
+  beginBrowserSignIn: () => Promise.reject(new Error('stormwatch: no hub')),
+  resumeBrowserSignIn: () => null,
   completeSignIn: async () => ({ status: 'none' }),
   session: () => null,
   pending: async () => [],

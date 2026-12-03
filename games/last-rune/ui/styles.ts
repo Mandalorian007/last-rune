@@ -394,6 +394,16 @@ const CSS = /* css */ `
 .tc-overlay .lr-settings .lr-sw-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .tc-overlay .lr-sw-toast { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .tc-overlay .lr-sw-toast .tc-button { font-size: 22px; min-height: 44px; padding: 0 18px; }
+/* Desktop's browser sign-in: "Finish signing in in your browser…" with three slow dots. */
+.tc-overlay .lr-sw-wait p { margin: 0; }
+.tc-overlay .lr-sw-wait .lr-sw-wait-title { font-size: 30px; color: var(--tc-color-text); }
+.tc-overlay .lr-sw-wait .lr-sw-wait-hint { font-size: 24px; opacity: 0.85; margin-top: 10px; }
+.tc-overlay .lr-sw-wait-dots { display: flex; gap: 10px; margin-bottom: 18px; }
+.tc-overlay .lr-sw-wait-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--tc-color-accent); opacity: 0.25; animation: lr-sw-dot 1.4s ease-in-out infinite; }
+.tc-overlay .lr-sw-wait-dots i:nth-child(2) { animation-delay: 0.2s; }
+.tc-overlay .lr-sw-wait-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes lr-sw-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tc-overlay .lr-sw-wait-dots i { animation: none; opacity: 0.7; } }
 /* On the title (no panel open), toasts sit in the gap under the subtitle, clear of the name
    and the menu. With a dialog up they stay at the top, off its middle. */
 .tc-overlay:has(.lr-title-screen):not(:has([data-layer="panels"] > *)) .tc-toasts { top: 37%; }

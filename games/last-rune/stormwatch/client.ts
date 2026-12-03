@@ -36,11 +36,38 @@ export interface StormwatchSession {
  */
 export type GrantMode = 'live' | 'catchup';
 
-/** What `completeSignIn` found in the URL on boot (`#sw_session` / `#sw_error`). */
+/**
+ * How a sign-in finished. `completeSignIn` reads it from the URL on boot (`#sw_session` /
+ * `#sw_error`); a browser sign-in's `wait()` answers it too. `ended`: a link from an earlier visit
+ * that the hub no longer honours (unlinked on another device, or expired), now forgotten here.
+ * Error codes are the hub's (`access_denied` when the player cancelled on Discord) plus the
+ * client's: `wrong_player` (a session minted for another device), `cancelled`, `expired`.
+ */
 export type SignInResult =
   | { readonly status: 'none' }
   | { readonly status: 'linked'; readonly session: StormwatchSession }
+  | { readonly status: 'ended' }
   | { readonly status: 'error'; readonly code: string };
+
+/**
+ * How this build signs in: `redirect` (a web page leaves for Discord and comes back) or
+ * `browser` (the desktop shell, a store app, an installed PWA: Discord opens in the system
+ * browser and the game waits for the hub to say it is done).
+ */
+export type SignInMethod = 'redirect' | 'browser';
+
+/** A sign-in happening in the system browser (`SignInMethod` `browser`). */
+export interface BrowserSignIn {
+  /**
+   * Opens the sign-in page in the system browser. `blocked`: the page refused to open it (a web
+   * page outside a tap); offer a button that calls `open` again from the tap.
+   */
+  open(): 'opened' | 'blocked';
+  /** The outcome: `linked`, or `error` (`cancelled` after `cancel()`, `expired` after 10 minutes). */
+  wait(): Promise<SignInResult>;
+  /** Stops waiting; `wait()` answers `error` `cancelled`. */
+  cancel(): void;
+}
 
 /** The `lastrune.*` event types the game emits (facts, D-055 rule 5). */
 export type RunEventType = 'lastrune.run_started' | 'lastrune.run_completed';
@@ -58,8 +85,20 @@ export interface StormwatchClient extends EventSink {
   readonly enabled: boolean;
   /** Queue a fact for the hub (durable outbox; sent when online; never throws). */
   emit(type: RunEventType, payload: Record<string, unknown>): void;
-  /** Start Discord sign-in. Leaves the page (redirect); the game flushes its save first. */
+  /** Which sign-in this build uses (`signIn` or `beginBrowserSignIn`). */
+  signInMethod(): SignInMethod;
+  /** Start the redirect sign-in. Leaves the page; the game flushes its save first. */
   signIn(): void;
+  /**
+   * Start a browser sign-in (`signInMethod()` `browser`). Rejects when the hub can't be reached
+   * or refuses; nothing has opened then.
+   */
+  beginBrowserSignIn(): Promise<BrowserSignIn>;
+  /**
+   * The browser sign-in this device began and has not finished (the game was closed while the
+   * player was in the browser), or null. Called once at boot.
+   */
+  resumeBrowserSignIn(): BrowserSignIn | null;
   /** On boot: read and clear `#sw_session` / `#sw_error` from the URL. */
   completeSignIn(): Promise<SignInResult>;
   /** The linked account, or null when signed out. */
