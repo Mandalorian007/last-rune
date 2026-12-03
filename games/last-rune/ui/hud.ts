@@ -475,8 +475,9 @@ export class Hud {
     );
     b.setAttribute('aria-label', unread > 0 ? `Journal, ${unread} new` : 'Journal');
     this.journalNote.hidden = unread <= 0;
+    // The note sits under the word Journal, so it does not repeat it.
     this.journalNote.textContent =
-      unread === 1 ? 'New journal page' : unread > 1 ? `${unread} new journal pages` : '';
+      unread === 1 ? '1 new page' : unread > 1 ? `${unread} new pages` : '';
   }
 
   /** Phones: the ☰ list is open. */

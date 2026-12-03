@@ -531,6 +531,8 @@ ${CL} .lr-confirm .lr-row { margin-top: 8px; }
   }
   ${TAB} .lr-codex-nav button { min-width: var(--tc-tap-min); }
   ${TAB} .lr-codex-close { min-width: var(--tc-tap-min); min-height: var(--tc-tap-min); }
+  /* The journal's page arrows (64 design px, ~39 on an iPad): the same floor, still round. */
+  ${TAB} .lr-journal .lr-j-turn { min-width: var(--tc-tap-min); min-height: var(--tc-tap-min); }
   ${TAB} .lr-settings select { min-height: calc(var(--tc-tap-min) / var(--tc-zoom, 1)); }
   ${TAB} .lr-settings input[type="range"] { min-height: calc(var(--tc-tap-min) / var(--tc-zoom, 1)); }
   ${TAB} .lr-settings textarea { min-height: var(--tc-tap-min); }
