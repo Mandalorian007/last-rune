@@ -111,7 +111,7 @@ test.describe('desktop', () => {
     await skipToCard(page);
     const line = page.locator('.lr-end-card .lr-end-sw');
     await expect(line).toBeVisible();
-    await expect(line).toContainText('Cloak of the Last Rune is waiting for you.');
+    await expect(line).toContainText('Cloak of the Last Rune is waiting in Stormwatch.');
     // The line sits under the links and above the footer, clear of both.
     const boxes = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -159,13 +159,13 @@ test.describe('desktop', () => {
     page,
   }) => {
     await boot(page, '&sw_pending=1');
-    const note = page.locator('.tc-toast', { hasText: 'You have a reward waiting.' });
+    const note = page.locator('.tc-toast', { hasText: 'You have a Stormwatch reward waiting.' });
     await expect(note).toBeVisible();
     await expect(note.getByRole('button', { name: 'Link Discord' })).toBeVisible();
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-pending-note.png' });
     await openDiscordSettings(page);
     const sec = page.locator('.lr-sw-settings');
-    await expect(sec).toContainText('Cloak of the Last Rune is waiting for you.');
+    await expect(sec).toContainText('Cloak of the Last Rune is waiting in Stormwatch.');
     await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeVisible();
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-pending.png' });
     // Link from Settings; back on the title, linked: no note, Settings shows the name.
@@ -285,7 +285,7 @@ for (const d of DEVICES) {
       await toEndCard(page);
       await skipToCard(page);
       const line = page.locator('.lr-end-card .lr-end-sw');
-      await expect(line).toContainText('waiting for you');
+      await expect(line).toContainText('waiting in Stormwatch');
       // Every end-card control: on screen inside the safe area, ≥40 drawn, none overlapping.
       const phone = d.mobile;
       const short = d.viewport.height < 300;
@@ -341,7 +341,7 @@ for (const d of DEVICES) {
       await openDiscordSettings(page);
       const sec = page.locator('.lr-sw-settings');
       await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeInViewport();
-      await expect(sec).toContainText('waiting for you');
+      await expect(sec).toContainText('waiting in Stormwatch');
       await page.screenshot({ path: `docs/design/screens/local/sw-${d.name}-settings.png` });
     });
   });

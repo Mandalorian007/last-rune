@@ -71,7 +71,9 @@ ${C} .lr-settings input[type="range"] { min-height: 24px; }
 ${C} .lr-settings textarea { height: 34px; font-size: 11px; }
 ${C} .lr-settings .lr-row { gap: 6px; }
 ${C} .lr-settings .lr-settings-done { padding: 4px 0 0; }
-${C} .lr-confirm { width: min(100%, 440px); }
+${C} .lr-confirm { width: min(100%, 560px); font-size: 15px; line-height: 1.4; }
+${C} .lr-confirm p { margin: 0; }
+${C} .lr-confirm .lr-row { margin-top: 12px; }
 /* Stormwatch (D-055): the Discord tab's rows and the reward-waiting toast's button. */
 ${C} .lr-settings .lr-sw-settings .lr-note { font-size: 12.5px; line-height: 1.35; margin: 4px 0; }
 ${C} .lr-settings .lr-sw-row { gap: 8px; min-height: 44px; }
@@ -79,6 +81,8 @@ ${C} .lr-settings .lr-sw-row { gap: 8px; min-height: 44px; }
 ${C} .tc-toast { font-size: 13.5px; line-height: 1.3; padding: 8px 12px; }
 ${C} .lr-sw-toast { gap: 8px; }
 ${C} .lr-sw-toast .tc-button { min-height: 32px; font-size: 12.5px; padding: 0 10px; }
+/* Phones on their side, title: toasts under the subtitle, not over the name (styles.ts). */
+.tc-overlay[data-units="css"][data-form-factor="phone-landscape"]:not(#lr-none):has(.lr-title-screen):not(:has([data-layer="panels"] > *)) > [data-layer="toasts"] .tc-toasts { top: calc(40% - 20px); }
 
 /* Codex: the tome fills the screen; each page keeps its plate with FUSE's note beside it and
    scrolls if it has to; the tabs sit in a strip under the pages. */

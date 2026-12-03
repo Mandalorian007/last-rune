@@ -393,6 +393,9 @@ const CSS = /* css */ `
 .tc-overlay .lr-settings .lr-sw-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .tc-overlay .lr-sw-toast { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .tc-overlay .lr-sw-toast .tc-button { font-size: 22px; min-height: 44px; padding: 0 18px; }
+/* On the title (no panel open), toasts sit in the gap under the subtitle, clear of the name
+   and the menu. With a dialog up they stay at the top, off its middle. */
+.tc-overlay:has(.lr-title-screen):not(:has([data-layer="panels"] > *)) .tc-toasts { top: 37%; }
 `;
 
 let injected: WeakSet<Document> | null = null;

@@ -8,18 +8,20 @@ export const SW_COPY = {
   unlink: 'Unlink',
   heading: 'Discord',
   /** Settings, signed out. */
-  pitch: 'Link Discord to collect rewards in your Stormwatch wardrobe.',
+  pitch:
+    'Link Discord to collect rewards in your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord.',
   /** End card, signed out, nothing known to be waiting. */
   endPitch: 'Rewards go to your Stormwatch wardrobe.',
   linkedAs: (name: string) => `Linked as ${name}.`,
   /** A grant came back to a linked player. */
   added: (title: string) => `${title} added to your Stormwatch wardrobe.`,
   /** One reward waiting for an unlinked player (end card, settings). */
-  waiting: (title: string) => `${title} is waiting for you.`,
+  waiting: (title: string) => `${title} is waiting in Stormwatch.`,
   /** The quiet note when a reward is waiting (title screen toast, settings). */
-  waitingNote: 'You have a reward waiting. Link Discord to claim it.',
+  waitingNote: 'You have a Stormwatch reward waiting.',
   confirmTitle: 'Link Discord',
-  confirmBody: 'You’ll sign in with Discord, then come straight back here. Your progress is saved.',
+  confirmBody:
+    'Rewards go to your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord. You’ll sign in with Discord, then come straight back here. Your progress is saved.',
   confirmGo: 'Go to Discord',
   cancel: 'Cancel',
   linkedToast: (name: string) => `Discord linked as ${name}.`,
