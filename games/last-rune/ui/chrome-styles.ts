@@ -19,6 +19,8 @@ export const C = `${ROOT} > ${REGION_LAYERS}`;
 export const ch = (cond: string) => `${ROOT}${cond} > ${REGION_LAYERS}`;
 const CP = `.tc-overlay[data-units="css"][data-form-factor="phone-portrait"]:not(#lr-none) > ${REGION_LAYERS}`;
 export const CL = `.tc-overlay[data-units="css"][data-form-factor="phone-landscape"]:not(#lr-none) > ${REGION_LAYERS}`;
+/** A tablet (coarse pointer, not phone-sized): frame units, `--tc-tap-min` 44. */
+const TAB = '.tc-overlay[data-form-factor="tablet"]:not(#lr-none)';
 const OFF = '.tc-overlay:not([data-phone]):not([data-form-factor^="phone"])';
 
 export const CHROME_CSS = /* css */ `
@@ -493,4 +495,47 @@ ${CP} .lr-settings .tc-field > span { flex: 0 0 8.5em; }
 ${CP} .lr-settings .tc-field input[type="range"] { flex: 1 1 auto; min-width: 0; }
 ${CP} .lr-choice { flex-wrap: wrap; padding-bottom: 6px; }
 ${CP} .lr-choice > .lr-seg { margin-left: auto; }
+/* ── Touch targets (D-039): every control a finger presses on the title, Settings, Stormwatch
+   and the HUD is drawn at least --tc-tap-min (44 CSS px on phones and tablets) tall, not only
+   hit-tested at 44 through the ::before above. Codex tabs keep 36 + the ::before: on the SE
+   every page must fit above them. */
+${C} :is(.tc-button, .lr-stone-button, .lr-gold-button) { min-height: var(--tc-tap-min); }
+${C} .lr-hud[data-open] > button:not(.lr-hud-menu):not([hidden]) { min-height: var(--tc-tap-min); }
+${C} .lr-sw-toast .tc-button { min-height: var(--tc-tap-min); }
+${C} .lr-settings .lr-row .tc-button, ${C} .lr-settings-danger .tc-button { min-height: var(--tc-tap-min); margin: 2px 0; }
+${C} .lr-settings .lr-settings-done .tc-button { min-height: var(--tc-tap-min); }
+/* The segment's 1 px frame makes the whole toggle 44 tall, level with a 44 px slider row, so the
+   fold (settings-panel fold()) still finds row ends shared by both columns. */
+${C} .lr-seg button { min-height: calc(var(--tc-tap-min) - 2px); min-width: var(--tc-tap-min); }
+${C} .lr-settings-tab { min-height: var(--tc-tap-min); }
+${C} .lr-settings-tabs { top: 2px; border-radius: 22px; }
+${C} .lr-settings-host .tc-panel-title { line-height: var(--tc-tap-min); }
+${C} .lr-panel-x { top: 2px; right: 2px; width: var(--tc-tap-min); height: var(--tc-tap-min); }
+/* The top bar is 40 px inside its padding (the engine's 52 px phone row): Full screen fills it,
+   and its ::before still reaches 46. */
+${C} .lr-fullscreen { min-height: 40px; }
+${C} .lr-settings .lr-save-box textarea { height: var(--tc-tap-min); }
+${C} .lr-codex { padding-right: 54px; }
+${C} .lr-codex-close { right: 5px; width: var(--tc-tap-min); height: var(--tc-tap-min); }
+${C} .lr-title-links :is(.lr-title-coffee, .tc-link-copy) { min-height: var(--tc-tap-min); }
+${C} .lr-settings-more { min-height: var(--tc-tap-min); }
+${C} .lr-confirm .lr-row .tc-button { min-height: var(--tc-tap-min); padding: 0 16px; font-size: 14px; }
+${CL} .lr-confirm .lr-row { margin-top: 8px; }
+
+/* Tablets (a coarse pointer, frame units): the design px scale with the frame, so a 64 design px
+   button draws at ~39 CSS px on an iPad. The same floor, in CSS px. Native selects and sliders
+   are zoomed by the frame's scale, so their floor is divided back out. */
+@media (pointer: coarse) {
+  ${TAB} :is(.tc-button, .lr-stone-button, .lr-gold-button, .tc-link-copy, .lr-title-coffee, .lr-codex-nav button) {
+    min-height: var(--tc-tap-min);
+  }
+  ${TAB} .lr-codex-nav button { min-width: var(--tc-tap-min); }
+  ${TAB} .lr-codex-close { min-width: var(--tc-tap-min); min-height: var(--tc-tap-min); }
+  ${TAB} .lr-settings select { min-height: calc(var(--tc-tap-min) / var(--tc-zoom, 1)); }
+  ${TAB} .lr-settings input[type="range"] { min-height: calc(var(--tc-tap-min) / var(--tc-zoom, 1)); }
+  ${TAB} .lr-settings textarea { min-height: var(--tc-tap-min); }
+  /* The taller rows still fit the panel without scrolling: the gaps between them close up. */
+  ${TAB} :is(.lr-settings-col, .lr-settings section) { gap: 0; }
+  ${TAB} .lr-settings .lr-row { gap: 6px 14px; }
+}
 `;
