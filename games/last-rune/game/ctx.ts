@@ -50,7 +50,7 @@ import { PHONE_WORDS_PER_CARD } from '../content/lines';
 import { storyTier } from '../rules/progression';
 import type { MachineId } from '../rules/types';
 import { DOOR_PLATE_CSS } from '../scenes/hall/door-plate-styles';
-import { HALL_PHONE_CSS } from '../scenes/hall/hall-phone-styles';
+import { HALL_PHONE_CSS, hallTabletCss } from '../scenes/hall/hall-phone-styles';
 import { JOURNAL_PHONE_CSS } from '../scenes/journal/journal-phone-styles';
 import { TITLE_PHONE_CSS } from '../scenes/title/title-phone-styles';
 import { TITLE_UPRIGHT, type ViewContext, type ViewCue, type ViewFactories } from '../scenes/views';
@@ -69,7 +69,12 @@ import { createGameSave, type GameSave, progressOf, repairSave, SAVE_GAME_ID } f
 import { SettingsController } from './settings';
 
 /** Each scene's phone rules, appended to the phone sheet in this order (ui/styles.ts). */
-const SCENE_PHONE_CSS = TITLE_PHONE_CSS + HALL_PHONE_CSS + JOURNAL_PHONE_CSS + DOOR_PLATE_CSS;
+const SCENE_PHONE_CSS =
+  TITLE_PHONE_CSS +
+  HALL_PHONE_CSS +
+  JOURNAL_PHONE_CSS +
+  DOOR_PLATE_CSS +
+  hallTabletCss(HALL_PHONE_CSS + DOOR_PLATE_CSS);
 
 export const DESIGN_W = 1920;
 export const DESIGN_H = 1080;

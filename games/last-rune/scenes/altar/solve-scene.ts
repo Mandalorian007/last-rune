@@ -213,8 +213,9 @@ export class SolveScene implements GameScene {
     ];
     if (m.firstTime && m.grants) {
       const g = m.grants;
-      const what =
-        g.type === 'gem' ? `New gem: ${capabilityLabel(g)}` : `New: ${capabilityLabel(g)}`;
+      // fresh-eyes-2: "New gem: Bend" read as odd when a fixed Bend was already on the board. The
+      // grant is that the player may now place it themselves; storms and altars read the same.
+      const what = `${capabilityLabel(g)} is yours now`;
       // Phones: the real gem in a socket-dark disc, where desktop lifts it over the altar.
       if (band && g.type === 'gem') this.pictures = createGemPortraits(this.ctx.renderer);
       const pic = this.pictures && g.type === 'gem' ? this.pictures.canvas(g.gem, 40) : null;

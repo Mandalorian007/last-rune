@@ -102,7 +102,7 @@ function offBand(page: Page, boxes: Box[]): Promise<string[]> {
   }, boxes);
 }
 
-async function boot(page: Page, vp: (typeof PHONES)[number]) {
+async function boot(page: Page, vp: { inset: number }) {
   await insets(page, vp.inset);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(DEV_URL);
@@ -380,3 +380,90 @@ for (const vp of PHONES) {
     });
   });
 }
+
+// fresh-eyes-2: a touch tablet labels its doors as a phone does (a finger cannot hover a door to
+// read its name): every plate and the Start here / Next tag show, clear of each other and of the
+// screen's edges. A mouse press hands the hall back to the desktop look; a desktop never shows them.
+// Landscape only: upright, the engine counts an iPad a phone and the game asks to turn it.
+const TABLETS = [{ name: 'ipad', width: 1180, height: 820 }] as const;
+
+for (const vp of TABLETS) {
+  test.describe(`tablet hall ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: true,
+      deviceScaleFactor: 2,
+    });
+
+    test(`door plates and the Start here tag at ${vp.width}×${vp.height}`, async ({ page }) => {
+      await boot(page, { inset: 0 });
+      const problems: string[] = [];
+      const shot = vp.name;
+      for (const stage of ['first visit', 'mid-game'] as const) {
+        await page.evaluate((stage) => {
+          const g = (window as G).__game;
+          g.save.update((d: G) => {
+            d.settings.captionSpeed = 'instant';
+            if (stage === 'mid-game') {
+              d.flags.hallIntro = true;
+              d.progress.solved = ['intake-desk', 'furnace', 'splitter-mill'];
+            }
+          });
+          if (stage === 'first visit') g.flow.newGame();
+          else g.flow.continueGame();
+        }, stage);
+        await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+        await page.waitForTimeout(800);
+        await waitFrames(page, 6);
+        await expect(page.locator('.lr-hall-next-tag')).toBeVisible();
+        await expect(page.locator('.lr-hall-next-tag')).toHaveText(
+          stage === 'first visit' ? /Start here/ : /Next/,
+        );
+        const plates = page.locator('.lr-door');
+        const n = await plates.count();
+        expect(n).toBeGreaterThan(10);
+        for (let i = 0; i < n; i++) await expect(plates.nth(i)).toBeVisible();
+        const boxes = await labels(page);
+        problems.push(...clashes(boxes).map((s) => `${stage}: ${s}`));
+        problems.push(...(await offBand(page, boxes)).map((s) => `${stage}: ${s}`));
+        await page.screenshot({
+          path: `docs/design/screens/local/tablet-hall-${shot}-${stage.replace(' ', '-')}.png`,
+        });
+        await page.evaluate(() => {
+          const g = (window as G).__game;
+          g.fuse.hush();
+          g.flow.toTitle();
+        });
+        await page.waitForFunction(() => (window as G).__game.flow.state === 'title');
+      }
+      expect(problems).toEqual([]);
+
+      // A mouse press: the desktop look (names on hover), no plates or tag.
+      await page.evaluate(() => (window as G).__game.flow.continueGame());
+      await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+      await page.evaluate(() =>
+        document.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }),
+        ),
+      );
+      await waitFrames(page, 3);
+      await expect(page.locator('.lr-door').first()).toBeHidden();
+      await expect(page.locator('.lr-hall-next-tag')).toBeHidden();
+    });
+  });
+}
+
+test.describe('desktop hall', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+  test('no door plates or Start here tag on a desktop', async ({ page }) => {
+    await page.goto(DEV_URL);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title', null, {
+      timeout: 30_000,
+    });
+    await page.evaluate(() => (window as G).__game.flow.newGame());
+    await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+    await waitFrames(page, 6);
+    await expect(page.locator('.lr-door').first()).toBeHidden();
+    await expect(page.locator('.lr-hall-next-tag')).toBeHidden();
+  });
+});

@@ -320,10 +320,13 @@ export class HallScene implements GameScene {
     return { left: 0, top: this.viewTop, right: 1920, bottom: this.viewBottom };
   }
 
-  /** The HUD's suggestion ring and the phone door plates, at this frame. */
+  /**
+   * The HUD's suggestion ring and the door plates, at this frame. Phones and touch tablets show
+   * them (a finger cannot hover a door to read its name); CSS keeps them off a desktop and
+   * follows the touch flag, so they are built on every device.
+   */
   private placeChrome(): void {
-    const phone = this.ctx.device.phone;
-    const plates = phone ? this.doorPlates() : null;
+    const plates = this.doorPlates();
     this.ctx.hud.doors(plates);
     // Phones mark the suggested door in the HUD (hidden elsewhere). The ring goes round the
     // door's art and stops just above its plate (mobile-7-hall: never through the name): a wall
@@ -352,7 +355,7 @@ export class HallScene implements GameScene {
             ...box,
             label: this.progress.solved.length === 0 ? 'Start here' : 'Next',
             round: next.floor,
-            bounds: phone ? this.bounds() : undefined,
+            bounds: this.bounds(),
             gap: 5 * this.cssPx,
           }
         : null,

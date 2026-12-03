@@ -28,3 +28,23 @@ Branch `fix/touch-targets`. The only source change is `games/last-rune/ui/chrome
   (scroll thumb shown); it used to fit whole.
 
 Gates: `pnpm check`, `env -u NODE_ENV pnpm build`, e2e layout-fit + title + stormwatch (35 passed).
+
+## Fresh-eyes review 2 (review/fresh-eyes-2)
+
+Fixed:
+- Segment toggles (Settings) are 44 per segment now; the frame is an inset outline, so the whole
+  toggle stays 44 and level with a slider row.
+- iPad journal page arrows: 39 → 44 (tablet floor).
+- Touch tablets get the phone's door plates and "Start here"/"Next" tag in the hall (no hover to name
+  a door); desktop unchanged. CSS follows `[data-touch]`.
+- Short-phone journal: the page list starts under its head (the first row covered "2 of 16 pages").
+- Solve card grant: "New gem: Bend" → "Bend is yours now" (a fixed Bend was already on the board).
+
+The "?" 45×36 on the short phone is a Codex page tab (an unfound gem), not the altar Rule tab (44
+already). It stays 36 drawn, with the 44 `::before`, for the SE fit above.
+
+Left as minor (logged, not fixed):
+- Short phone hall: the locked "The Last Rune" plate sits right above the Intake Desk door.
+- The held-gem ghost slightly overlaps the next socket's ring.
+- The altar legend ("R or scroll to turn" vs "tap ↻ to turn") does not refresh when the input mode
+  flips mid-scene (hybrid touch + keyboard only).

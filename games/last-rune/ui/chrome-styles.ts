@@ -504,9 +504,11 @@ ${C} .lr-hud[data-open] > button:not(.lr-hud-menu):not([hidden]) { min-height: v
 ${C} .lr-sw-toast .tc-button { min-height: var(--tc-tap-min); }
 ${C} .lr-settings .lr-row .tc-button, ${C} .lr-settings-danger .tc-button { min-height: var(--tc-tap-min); margin: 2px 0; }
 ${C} .lr-settings .lr-settings-done .tc-button { min-height: var(--tc-tap-min); }
-/* The segment's 1 px frame makes the whole toggle 44 tall, level with a 44 px slider row, so the
-   fold (settings-panel fold()) still finds row ends shared by both columns. */
-${C} .lr-seg button { min-height: calc(var(--tc-tap-min) - 2px); min-width: var(--tc-tap-min); }
+/* Each segment is a full 44 px (fresh-eyes-2); the frame is an inset outline, not a border, so
+   the whole toggle stays 44 tall, level with a 44 px slider row, and the fold (settings-panel
+   fold()) still finds row ends shared by both columns. */
+${C} .lr-seg { border: 0; outline: 1px solid var(--tc-color-border); outline-offset: -1px; }
+${C} .lr-seg button { min-height: var(--tc-tap-min); min-width: var(--tc-tap-min); }
 ${C} .lr-settings-tab { min-height: var(--tc-tap-min); }
 ${C} .lr-settings-tabs { top: 2px; border-radius: 22px; }
 ${C} .lr-settings-host .tc-panel-title { line-height: var(--tc-tap-min); }

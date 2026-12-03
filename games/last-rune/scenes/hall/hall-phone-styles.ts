@@ -3,7 +3,7 @@
  * ring and tag, a tapped door's card, FUSE's card with its tail. Appended to the phone sheet by
  * game/ctx.ts (ui/styles.ts ensureGameStyles).
  */
-import { CT, cpx, P, ph, tpx } from '../../ui/phone-base';
+import { CT, cpx, P, ph, TP, tpx } from '../../ui/phone-base';
 
 /** Not at an altar or a solve card: those draw FUSE's card and its tail their own way. */
 const HALL = ph(':not(:has(.lr-altar[data-phone])):not(:has(.lr-solve[data-phone]))');
@@ -12,8 +12,10 @@ export const HALL_PHONE_CSS = /* css */ `
 ${P} .lr-nameplate { padding: ${cpx(2)} ${cpx(8)}; font-size: ${tpx(12)}; border-radius: ${cpx(6)}; }
 
 /* Hall: the suggested door, unmistakable at phone size: a pulsing gold outline and a tag on
-   its top edge (kept inside the visible band). Off phones neither shows. */
-.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]) :is(.lr-hall-next, .lr-hall-next-tag, .lr-hud-note) { display: none !important; }
+   its top edge (kept inside the visible band). Touch tablets show them too (no hover to name a
+   door); desktop does not. */
+.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]) .lr-hud-note,
+.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]):not([data-form-factor="tablet"][data-touch]) :is(.lr-hall-next, .lr-hall-next-tag) { display: none !important; }
 ${P} .lr-hall-next {
   position: absolute; box-sizing: border-box; pointer-events: none;
   border: ${cpx(2)} solid #ffd77a; border-radius: 46% 46% ${cpx(8)} ${cpx(8)} / 30% 30% ${cpx(8)} ${cpx(8)};
@@ -33,8 +35,10 @@ ${P} .lr-hall-next-tag::after { content: ' ▾'; }
 @media (prefers-reduced-motion: reduce) { ${P} .lr-hall-next { animation: none; } }
 [data-reduced-motion] ${P} .lr-hall-next { animation: none; }
 /* Every door wears a plate (hall-scene doorPlates): an open door's name in gold, a restored
-   one's with a ✓, a locked one's padlock and the gem colours it still needs. Phones only. */
-.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]) :is(.lr-doors, .lr-hud-menu-label, .lr-hud-menu-new) { display: none !important; }
+   one's with a ✓, a locked one's padlock and the gem colours it still needs. Phones and touch
+   tablets (hallTabletCss). */
+.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]) :is(.lr-hud-menu-label, .lr-hud-menu-new),
+.tc-overlay:not([data-phone]):not([data-form-factor^="phone"]):not([data-form-factor="tablet"][data-touch]) .lr-doors { display: none !important; }
 ${P} .lr-doors { position: absolute; inset: 0; pointer-events: none; }
 ${P} .lr-doors[hidden] { display: none; }
 ${P} .lr-door {
@@ -147,3 +151,38 @@ ${HALL} .tc-caption[data-tail="top"]::after { left: var(--lr-tail-at); top: 0; b
 ${HALL} .tc-caption[data-tail="left"]::after { top: var(--lr-tail-at); left: 0; border-width: 0 0 1px 1px; }
 ${HALL} .tc-caption[data-tail="right"]::after { top: var(--lr-tail-at); left: 100%; border-width: 1px 1px 0 0; }
 `;
+
+/**
+ * The same door plates, ring and tag on a touch tablet (fresh-eyes-2): a finger cannot hover a
+ * door to read its name, so the hall labels every door as on a phone. Each phone rule for
+ * `.lr-door*` or `.lr-hall-next*` is repeated under `TP`; their `cpx` sizes are CSS px there
+ * too (phone-base `PHONE_ROOT_CSS`). @-rules (the pulse keyframes, reduced motion) are skipped:
+ * the keyframes are global and the motion rules are added below.
+ */
+export function hallTabletCss(phoneCss: string): string {
+  const out: string[] = [];
+  let i = 0;
+  while (i < phoneCss.length) {
+    const open = phoneCss.indexOf('{', i);
+    if (open < 0) break;
+    const sel = phoneCss
+      .slice(i, open)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .trim();
+    // The block's end, nested braces included.
+    let depth = 1;
+    let j = open + 1;
+    while (j < phoneCss.length && depth > 0) {
+      if (phoneCss[j] === '{') depth++;
+      else if (phoneCss[j] === '}') depth--;
+      j++;
+    }
+    if (!sel.startsWith('@') && sel.startsWith(P) && /\.lr-(door|hall-next)/.test(sel)) {
+      out.push(`${sel.split(P).join(TP)} ${phoneCss.slice(open, j)}`);
+    }
+    i = j;
+  }
+  out.push(`@media (prefers-reduced-motion: reduce) { ${TP} .lr-hall-next { animation: none; } }`);
+  out.push(`[data-reduced-motion] ${TP} .lr-hall-next { animation: none; }`);
+  return `${out.join('\n')}\n`;
+}
