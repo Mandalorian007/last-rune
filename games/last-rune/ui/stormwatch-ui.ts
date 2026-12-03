@@ -120,7 +120,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
 
   /** The linked toast while it is up, so a claim that follows can join it (one toast, not two). */
-  let linkedToast: { name: string; handle: ToastHandle | null; claimed: Grant[] } | null = null;
+  let linkedToast: { name: string | null; handle: ToastHandle | null; claimed: Grant[] } | null = null;
 
   /** "Discord linked as X." plus what the link claimed, as one toast. */
   const showLinked = () => {
@@ -160,7 +160,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
   };
 
-  client.onGrants((all) => {
+  client.onGrants((all, mode) => {
     const grants = shown(all);
     if (grants.length === 0) return;
     received.push(...grants);
@@ -175,7 +175,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     } else if (claimed.length && linkedToast?.handle?.element.isConnected) {
       linkedToast.claimed.push(...claimed);
       showLinked();
-    } else if (claimed.length > TOAST_EACH_MAX) {
+    } else if (claimed.length > TOAST_EACH_MAX || (mode === 'catchup' && claimed.length > 1)) {
+      // A backlog (time offline, another tab) is one line, not a stack of toasts.
       toast(rewardsLine(summarise(claimed), false) ?? '', 'success', 8000);
     } else {
       for (const g of claimed) toast(rewardText(g), 'success', 7000);
@@ -293,10 +294,13 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
           const unlink = button(
             SW_COPY.unlink,
             () => {
-              void client.unlink().then(() => {
-                toast(SW_COPY.unlinkedToast, 'info', 6000);
-                refresh();
-              });
+              void client.unlink().then(
+                () => {
+                  toast(SW_COPY.unlinkedToast, 'info', 6000);
+                  refresh();
+                },
+                () => toast(SW_COPY.unlinkError, 'warn', 7000),
+              );
             },
             { className: 'lr-sw-unlink' },
           );

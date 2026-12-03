@@ -12,13 +12,19 @@ export const SW_COPY = {
     'Link Discord to collect rewards in your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord.',
   /** End card, signed out, nothing known to be waiting. */
   endPitch: 'Rewards go to your Stormwatch wardrobe.',
-  linkedAs: (name: string) => `Linked as ${name}.`,
+  /** `name` is null when the hub hasn't told us the Discord name yet. */
+  linkedAs: (name: string | null) => (name ? `Linked as ${name}.` : 'Discord is linked.'),
   /** Settings, linked: what Unlink does, said before it is pressed. */
   unlinkNote: 'Unlink stops new rewards going to this Discord account. Rewards you have stay.',
   /** A grant came back to a linked player. */
   added: (title: string) => `${title} added to your Stormwatch wardrobe.`,
   /** An achievement came back to a linked player. */
   achievement: (title: string) => `Achievement unlocked: ${title}.`,
+  /**
+   * An XP grant, if one is ever said. Not shown today: game XP is quiet (every run earns it), so
+   * the UI drops XP grants. "game XP", never "Stormwatch XP": it is this game's XP on the hub.
+   */
+  xpAdded: (amount: number) => `+${amount} game XP`,
   /** One reward waiting for an unlinked player (end card, settings). */
   waiting: (title: string) => `${title} is waiting in Stormwatch.`,
   /** The quiet note when a reward is waiting (title screen toast, settings). */
@@ -28,8 +34,10 @@ export const SW_COPY = {
     'Rewards go to your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord. You’ll sign in with Discord, then come straight back here. Your progress is saved.',
   confirmGo: 'Go to Discord',
   cancel: 'Cancel',
-  linkedToast: (name: string) => `Discord linked as ${name}.`,
+  linkedToast: (name: string | null) => (name ? `Discord linked as ${name}.` : 'Discord linked.'),
   unlinkedToast: 'Discord unlinked. Rewards you have stay in your wardrobe.',
+  /** Unlink couldn't reach the hub: nothing changed. */
+  unlinkError: 'Couldn’t unlink just now. Try again in a moment.',
   /** `#sw_error` codes, said plainly. */
   error: (code: string) =>
     code === 'access_denied' || code === 'cancelled'

@@ -17,6 +17,7 @@
  */
 import type {
   Grant,
+  GrantMode,
   RunEventType,
   SignInResult,
   StormwatchClient,
@@ -102,7 +103,7 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
   const url = new URL(env.href());
   const q = url.searchParams;
   const delay = env.delayMs ?? 500;
-  const listeners = new Set<(g: readonly Grant[]) => void>();
+  const listeners = new Set<(g: readonly Grant[], mode: GrantMode) => void>();
 
   const load = (): FakeState | null => {
     try {
@@ -127,10 +128,10 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
   };
   store(state);
 
-  const tell = (grants: Grant[]) => {
+  const tell = (grants: Grant[], mode: GrantMode) => {
     if (grants.length === 0) return;
     setTimeout(() => {
-      for (const fn of listeners) fn(grants);
+      for (const fn of listeners) fn(grants, mode);
     }, delay);
   };
   const has = (rule: string) => [...state.pending, ...state.owned].some((g) => g.rule_id === rule);
@@ -157,7 +158,7 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
         }
         if (claimed) state.owned.push(...earned);
         else state.pending.push(...earned);
-        tell(earned);
+        tell(earned, 'live');
       }
       store(state);
     },
@@ -180,7 +181,7 @@ export function createFakeClient(env: FakeEnv): StormwatchClient {
       const claimed = state.pending.map((g) => ({ ...g, claimed: true }));
       state = { ...state, session, pending: [], owned: [...state.owned, ...claimed] };
       store(state);
-      tell(claimed);
+      tell(claimed, 'catchup');
       return { status: 'linked', session };
     },
     session: () => state.session,

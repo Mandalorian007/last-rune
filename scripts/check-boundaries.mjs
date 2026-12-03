@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Import-boundary check (D-041, D-052). Run by `pnpm check`.
 //
-// The engine and the desktop shell are npm packages (@thunderclap-engine/engine,
-// @thunderclap-engine/host-electron). Every code file of this repo (game, tests, scripts, tools,
+// The engine, the desktop shell and the Stormwatch client are npm packages
+// (@thunderclap-engine/engine, @thunderclap-engine/host-electron, @thunderclap-engine/stormwatch). Every code file of this repo (game, tests, scripts, tools,
 // root configs):
 //   1. reaches each package only through its public entry points: `<pkg>` or `<pkg>/<subpath>`
 //      where <subpath> is a key of the installed package's package.json "exports". No deep
@@ -33,6 +33,7 @@ function publicSpecifiers(pkg) {
 const PACKAGES = [
   { name: '@thunderclap-engine/engine', what: 'the engine' },
   { name: '@thunderclap-engine/host-electron', what: 'a host' },
+  { name: '@thunderclap-engine/stormwatch', what: 'the Stormwatch client' },
 ].map((p) => ({ ...p, allowed: publicSpecifiers(p.name) }));
 
 const CODE = /\.(m?[jt]s|tsx?)$/;

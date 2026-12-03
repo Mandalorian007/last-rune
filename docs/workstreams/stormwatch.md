@@ -104,3 +104,38 @@ D-055: Last Rune reports facts (a run started, a run finished) to the Stormwatch
 4. **(Fixed 2026-12-02, see Log.) Pre-existing, not from this branch: the end card on the short phone (852×270) already cuts off Back to the hall.** On main, Back spans 258–298 px on a 270 px screen (`sw-short-baseline-endcard.png`). `mobile-ending` never tests SHORT_PHONE. My line adds no height there, and the spec asserts Back stays put. The card itself needs a short-phone pass (card-fit follow-up).
 5. **(Fixed 2026-12-02, see Log.) Pre-existing: plain-string toasts on phones are 26 CSS px** (`.tc-overlay .tc-toast { font-size: 26px }` in ui/styles.ts has no phone override), so e.g. the save toasts wrap to several big lines. I only scoped a fix to Stormwatch toasts. A general `${C} .tc-toast` size is a one-liner if the PM wants it.
 6. **Copy says "wardrobe".** Confirmed by the PM.
+
+## Real client (ws/stormwatch-real, 2026-12-02)
+
+Replaces the stand-in with the engine packages: `@thunderclap-engine/stormwatch` 0.1.0 and `@thunderclap-engine/engine` 2.1.0 (`/events`). Neither is on npm yet, so the branch was built and tested against tarballs packed from a scratch copy of thunderclap-engine `main` (5af4321, version set to 2.1.0 in the copy only). The last commit, "deps: engine 2.1.0 + stormwatch 0.1.0 (merge after publish)", changes `package.json` only. **The lockfile must be regenerated after publish** (`pnpm install`), so CI's frozen install fails until then.
+
+- **`stormwatch/real.ts`** (`createRealClient`): `createStormwatch` plus `createEvents<RunEvents, Grant>` sharing `identity: sw.identity` and `transport: sw.transport`. `index.ts` picks it when `STORMWATCH_HUB_URL` is set. With the URL null (committed) the production bundle does not contain it: no `v1/events` or `link/discord` string in `dist/`.
+  - The package's `completeSignIn()` runs at construction (in `createCtx`, before the flow starts), so `#sw_session` leaves the address bar early. The seam's async `completeSignIn()` returns that result.
+  - The Discord name comes from `me().account.name`. It is cached at `thunderclap:last-rune:sw-name` so "Linked as X" shows at once, and refreshed on each boot. A `me()` 401 on boot drops a stale session. If `me()` can't be reached right after sign-in, the link still stands and the copy says "Discord linked." with no name.
+  - **What linking claimed:** `signIn()` stores the ids of the grants `pending()` last showed (`thunderclap:last-rune:sw-claim`). After the round trip, those ids are looked up in `me().wardrobe` and announced as one `catchup` batch, after the "linked" toast.
+  - `unlink()`: a 401 counts as unlinked. An unreachable hub rejects and keeps the link, and the UI says "Couldn’t unlink just now. Try again in a moment."
+  - Send failures go to the outbox's retry/backoff, never to the player (`onError` is silent).
+- **Seam changes:**
+  - `Grant` is now the package's type (re-exported).
+  - `onGrants(cb(grants, mode))` takes `mode: 'live' | 'catchup'`.
+  - `StormwatchSession.name` is `string | null`.
+  - The fake passes `live` for a finish and `catchup` for what linking claims.
+- **UI:**
+  - A catch-up batch of more than one claimed reward is one toast: "N rewards added to your Stormwatch wardrobe."
+  - XP grants (the hub's "Run completed", kind `xp`) read "+50 Stormwatch XP." and never as "Run completed added to your wardrobe".
+  - The "X is waiting for you" lines name items only; XP still counts toward the generic waiting note.
+  - The end card's linked line names the newest item, falling back to XP.
+- **`scripts/check-boundaries.mjs`** also polices `@thunderclap-engine/stormwatch` entry points.
+- **Tests:** `stormwatch/real.test.ts` (11, fake fetch, fake timers, MemoryStorage) covers:
+  - no request at rest;
+  - a live send with its grants and no `player_key` in the body;
+  - offline: kept, no throw, sent on flush;
+  - 429 with `Retry-After: 30`: waits ≥30 s, then delivers, with no dead letter;
+  - a backlog from an earlier page arriving as one `catchup` batch;
+  - `pending()` with `X-Player-Key`, and `signIn` storing claim ids and going to `/v1/link/discord/start`;
+  - the sign-in return (hash cleared at construction, name, claimed grants as catch-up after the toast);
+  - the sign-in return with `me()` unreachable;
+  - `#sw_error`;
+  - a stale session dropped on boot;
+  - unlink on 401 vs offline.
+- **Turning it on** (not in this branch; it needs a PM decision): set `STORMWATCH_HUB_URL` in `stormwatch/config.ts` to the hub. The hub's manifest for `lastrune` must list the game's origin(s) as `return_to` origins, and the hub must allow CORS from them.
