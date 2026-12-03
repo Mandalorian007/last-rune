@@ -25,8 +25,8 @@ Follow `stormwatch/docs/deploy.md` §9, "First hub deploy (bot already live)". I
 8. **Convex env vars, except the switch** [§9.4]: set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (dashboard, not the shell) and `STORMWATCH_SESSION_SECRET` (`openssl rand -hex 32`; keep a copy in your password manager). **Not** `DISCORD_GUILD_ID` yet. Never set `HUB_ALLOW_LOCALHOST` on production.
 9. **Deploy the functions with the hub off** [§9.5]. **This is the production deploy; it goes ahead only on the user's explicit OK.** `CONVEX_DEPLOY_KEY=<key> npx convex deploy`, then `npm run hub:smoke -- https://<deployment>.convex.site --expect-disabled` → sign-in says `sw_error=hub_misconfigured`. Check the bot (`/sw-rank`, dashboard Logs).
 10. **Turn the hub on, last** [§9.6]: set `DISCORD_GUILD_ID` = the ThunderClap server id. No redeploy needed.
-11. **Smoke** [§9.6]: `npm run hub:smoke -- https://<deployment>.convex.site` → all seven checks pass, and the redirect_uri it prints matches step 7 exactly.
-12. **Redeploy the bot on Fly** [§9.7]: `fly deploy --ha=false --app <fly-app>` (or the deploy workflow). A command-drift warning is expected until the next step.
+11. **Smoke** [§9.6]: `npm run hub:smoke -- https://<deployment>.convex.site` → all eight checks pass, and the redirect_uri it prints matches step 7 exactly.
+12. **Redeploy the bot on Fly** [§9.7]: Confirm where the live bot runs today. No image built from the repo before cbc1088 could start, so it is probably not on Fly from this repo. If it isn't on Fly, this step is a first Fly deploy (deploy.md §4), and the old copy must be stopped first, because two copies double every XP grant. Then `fly deploy --ha=false --app <fly-app>` (or the deploy workflow). A command-drift warning is expected until the next step.
 13. **Register `/sw-games`** [§9.8]: `npm run register-commands -- --dry-run`, then `npm run register-commands`, then `npm run check:drift` → `Commands in sync`.
 14. **Record the schema baseline** [§9.10]: `npm run hub:preflight -- --record` and commit `scripts/schema-baseline.json`.
 
