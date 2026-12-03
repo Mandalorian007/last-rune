@@ -111,7 +111,7 @@ test.describe('desktop', () => {
     await skipToCard(page);
     const line = page.locator('.lr-end-card .lr-end-sw');
     await expect(line).toBeVisible();
-    await expect(line).toContainText('Rune-forged cape is waiting for you.');
+    await expect(line).toContainText('Cloak of the Last Rune is waiting for you.');
     // The line sits under the links and above the footer, clear of both.
     const boxes = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -142,7 +142,9 @@ test.describe('desktop', () => {
     // Back: linked, and the reward that was waiting is claimed.
     await expect(page.locator('.tc-toast', { hasText: 'Discord linked as Tinker.' })).toBeVisible();
     await expect(
-      page.locator('.tc-toast', { hasText: 'Rune-forged cape added to your Stormwatch wardrobe.' }),
+      page.locator('.tc-toast', {
+        hasText: 'Cloak of the Last Rune added to your Stormwatch wardrobe.',
+      }),
     ).toBeVisible();
     expect(page.url()).not.toContain('sw_session');
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-linked-toasts.png' });
@@ -163,7 +165,7 @@ test.describe('desktop', () => {
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-pending-note.png' });
     await openDiscordSettings(page);
     const sec = page.locator('.lr-sw-settings');
-    await expect(sec).toContainText('Rune-forged cape is waiting for you.');
+    await expect(sec).toContainText('Cloak of the Last Rune is waiting for you.');
     await expect(sec.getByRole('button', { name: 'Link Discord' })).toBeVisible();
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-settings-pending.png' });
     // Link from Settings; back on the title, linked: no note, Settings shows the name.
@@ -195,7 +197,7 @@ test.describe('desktop', () => {
     await toEndCard(page);
     await skipToCard(page);
     const line = page.locator('.lr-end-card .lr-end-sw');
-    await expect(line).toContainText('Rune-forged cape added to your Stormwatch wardrobe.');
+    await expect(line).toContainText('Cloak of the Last Rune added to your Stormwatch wardrobe.');
     await expect(line.getByRole('button')).toHaveCount(0);
     await expect(page.locator('.tc-toast')).toHaveCount(0);
     await page.screenshot({ path: 'docs/design/screens/local/sw-desktop-endcard-linked.png' });
@@ -304,9 +306,7 @@ for (const d of DEVICES) {
               b.r.top < app.top - 0.5 ||
               b.r.bottom > app.bottom + 0.5
             ) {
-              // Pre-existing, not Stormwatch's: on the 270 px phone Back to the hall already ends
-              // below the screen on main (reported to the PM). The line must not push it further.
-              if (!(short && b.name.includes('lr-end-back'))) bad.push(`outside: ${b.name}`);
+              bad.push(`outside: ${b.name}`);
             }
             // Phone CSS px; on the short phone it is an inline link (44 px finger target).
             if (phone && !short && b.name.includes('lr-end-sw-link') && b.r.height < 39.5)
@@ -328,11 +328,6 @@ for (const d of DEVICES) {
             }
           const text = document.querySelector<HTMLElement>('.lr-end-sw-text')!;
           if (text.scrollWidth > text.clientWidth + 1) bad.push('the line is cut off');
-          if (short) {
-            const back = document.querySelector('.lr-end-back')!.getBoundingClientRect();
-            // Same place as without the line (baseline on main: Back's top at 258 px).
-            if (back.top > 258.5) bad.push(`Back pushed down to ${back.top}`);
-          }
           return bad;
         },
         { phone, short },

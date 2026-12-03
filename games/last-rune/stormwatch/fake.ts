@@ -26,7 +26,7 @@ import { STORMWATCH_GAME_ID } from './config';
 export const FAKE_STATE_KEY = 'thunderclap:last-rune:sw-fake';
 
 /** The reward the fake hub hands out for finishing (title as the hub would send it). */
-export const FAKE_FINISH_TITLE = 'Rune-forged cape';
+export const FAKE_FINISH_TITLE = 'Cloak of the Last Rune';
 
 export interface FakeState {
   session: StormwatchSession | null;
@@ -53,7 +53,7 @@ const finishGrant = (claimed: boolean, at: number): Grant => ({
   game_id: STORMWATCH_GAME_ID,
   rule_id: 'lastrune.finish',
   kind: 'item',
-  item_id: 'lastrune-rune-cape',
+  item_id: 'back.lastrune',
   title: FAKE_FINISH_TITLE,
   at,
   claimed,

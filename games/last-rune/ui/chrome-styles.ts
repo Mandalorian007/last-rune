@@ -75,7 +75,8 @@ ${C} .lr-confirm { width: min(100%, 440px); }
 /* Stormwatch (D-055): the Discord tab's rows and the reward-waiting toast's button. */
 ${C} .lr-settings .lr-sw-settings .lr-note { font-size: 12.5px; line-height: 1.35; margin: 4px 0; }
 ${C} .lr-settings .lr-sw-row { gap: 8px; min-height: 44px; }
-${C} .tc-toast:has(.lr-sw-toast) { font-size: 13.5px; line-height: 1.3; padding: 8px 12px; }
+/* Every toast on phones: compact, so a long line wraps inside the safe area. */
+${C} .tc-toast { font-size: 13.5px; line-height: 1.3; padding: 8px 12px; }
 ${C} .lr-sw-toast { gap: 8px; }
 ${C} .lr-sw-toast .tc-button { min-height: 32px; font-size: 12.5px; padding: 0 10px; }
 

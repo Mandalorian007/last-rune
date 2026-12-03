@@ -319,6 +319,15 @@ ${P} .lr-end-card { top: calc(${CT} + ${cpx(154)}); }
   ${P} .lr-end-safety { top: calc(${CT} + ${cpx(80)}); font-size: ${tpx(12.5)}; line-height: 1.22; }
   ${P} .lr-end-card { top: calc(${CT} + ${cpx(137)}); }
 }
+/* The short phone (852×270, a browser keeping its bars): the column has no room for Back's own
+   row, so Back to the hall moves to the right of the two link rows (the screen is wide), and the
+   whole card ends on screen. The dropped clipboard has nowhere clear to rest at this height: the
+   card plate sits in front of it and its page is not drawn, so the prop never covers Back. */
+@media (max-height: 300px) {
+  ${P} .lr-end-card { grid-template-columns: auto auto auto; column-gap: ${cpx(10)}; z-index: 2; }
+  ${P} .lr-clip-note { visibility: hidden; }
+  ${P} .lr-end-card .lr-end-back { grid-column: 3; grid-row: 1 / span 2; align-self: center; min-width: ${cpx(170)}; }
+}
 /* end mobile-7-ending */
 
 /* stormwatch (D-055): the Link Discord line, one grid row across both columns, under Ko-fi. */

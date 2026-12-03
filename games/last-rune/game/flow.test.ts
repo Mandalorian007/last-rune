@@ -1,8 +1,8 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
 import { MACHINE_IDS, type MachineId } from '../rules/types';
-import { GameFlow, type SolveMoment } from './flow';
-import { createGameSave } from './save';
+import { GameFlow, runCompleted, runDurationMs, type SolveMoment } from './flow';
+import { createGameSave, defaultSave } from './save';
 
 type FakeScene = { kind: string; id?: MachineId; moment?: SolveMoment };
 
@@ -285,6 +285,30 @@ describe('GameFlow', () => {
     // A fresh run starts and can finish again (the hub dedupes once-only rewards).
     f.flow.newGame();
     expect(f.events.at(-1)!.type).toBe('lastrune.run_started');
+  });
+
+  it('run_completed duration_ms is the real run length in whole ms, never 0 on a reloaded save', () => {
+    const d = defaultSave();
+    d.stats.playSeconds = 95.4; // start predates the stat (startedAt 0)
+    d.stats.completedAt = 5_000;
+    expect(runDurationMs(d)).toBe(95_400);
+    d.stats.startedAt = 1_000;
+    d.stats.completedAt = 1_000 + 3_600_000.6; // wall clock longer than play time wins
+    expect(runDurationMs(d)).toBe(3_600_001);
+    d.stats.startedAt = 4_000_000; // continueGame stamped a start after the play: play time wins
+    d.stats.completedAt = 4_010_000;
+    expect(runDurationMs(d)).toBe(95_400);
+    const p = runCompleted(d);
+    for (const k of [
+      'machines_solved',
+      'machines',
+      'duration_ms',
+      'play_seconds',
+      'attempts',
+      'breakers_tripped',
+      'journal_pages',
+    ])
+      expect(Number.isInteger(p[k])).toBe(true);
   });
 
   it('journal: opens from the hall (not the title), closes back to it, marks only found pages read', () => {

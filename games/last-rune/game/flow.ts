@@ -122,6 +122,7 @@ export class GameFlow<S> {
   newGame(): void {
     this.save.set(newGameData(this.save.get(), this.now()));
     this.save.flush();
+    // Schema: ~/repos/stormwatch/src/features/games/lastrune.ts (run_started {machines}).
     this.events?.emit('lastrune.run_started', { machines: MACHINE_COUNT });
     this.enterHall();
   }
@@ -368,6 +369,21 @@ const MACHINE_COUNT = MACHINE_IDS.length;
  * `lastrune.run_completed` (D-055): facts the hub's rules can check for plausibility. The game
  * has one ending and no way to lose, so a completed run is always the door.
  */
+/**
+ * Real run length in whole ms: the larger of wall clock (New Game → final solve) and
+ * accumulated play time, so a save that was reloaded, or whose start predates the stat,
+ * still reports its true length instead of 0. The hub gates rewards on this (cloak ≥ 60 s).
+ */
+export function runDurationMs(d: SaveData): number {
+  const s = d.stats;
+  const wall = s.startedAt > 0 && s.completedAt > s.startedAt ? s.completedAt - s.startedAt : 0;
+  return Math.round(Math.max(wall, s.playSeconds * 1000));
+}
+
+/**
+ * The lastrune.run_completed payload. Field names and types are the hub's schema:
+ * ~/repos/stormwatch/src/features/games/lastrune.ts (all ints except won/ending). Keep in sync.
+ */
 export function runCompleted(d: SaveData): Record<string, unknown> {
   const s = d.stats;
   return {
@@ -375,8 +391,7 @@ export function runCompleted(d: SaveData): Record<string, unknown> {
     ending: 'door',
     machines_solved: d.progress.solved.length,
     machines: MACHINE_COUNT,
-    // Wall clock from New Game to the final solve (0 when the start predates the stat).
-    duration_ms: s.startedAt > 0 ? Math.max(0, s.completedAt - s.startedAt) : 0,
+    duration_ms: runDurationMs(d),
     play_seconds: Math.round(s.playSeconds),
     attempts: s.attempts,
     breakers_tripped: s.breakersTripped,

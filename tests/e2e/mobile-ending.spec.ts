@@ -1,6 +1,7 @@
 import { MACHINE_IDS } from '../../games/last-rune/rules/types';
 import { expect, type Page, test } from './fixtures';
 import { DEV_URL, waitFrames } from './helpers';
+import { SHORT_PHONE } from './phones';
 
 // mobile-3-ending (D-040): the ending on the four realistic phone viewports (browser bars
 // showing, notch insets emulated), replayed so Skip is there:
@@ -462,3 +463,102 @@ for (const vp of PHONES) {
     });
   });
 }
+
+// The short phone (852×270, a browser keeping its bars, 59 px notch insets): the end card's
+// controls, Back to the hall above all, are whole on screen, ≥40 drawn / ≥44 to the finger and
+// clear of each other and of the title and slip (Back sits right of the link rows here).
+test.describe(SHORT_PHONE.name, () => {
+  test.use({
+    viewport: { width: SHORT_PHONE.width, height: SHORT_PHONE.height },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: SHORT_PHONE.dpr,
+  });
+
+  test(`end card fits the short phone (${SHORT_PHONE.width}×${SHORT_PHONE.height})`, async ({
+    page,
+  }) => {
+    await insets(page, SHORT_PHONE.inset);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(DEV_URL);
+    await page.waitForFunction(() => (window as G).__game?.flow.state === 'title', null, {
+      timeout: 30_000,
+    });
+    await page.evaluate(() =>
+      document.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+      ),
+    );
+    await page.evaluate(
+      (all) => {
+        const g = (window as G).__game;
+        g.save.update((d: G) => {
+          d.flags.hallIntro = true;
+          d.settings.captionSpeed = 'instant';
+          d.progress.solved = all;
+          d.puzzles = {};
+        });
+        g.flow.continueGame();
+        g.flow.openPuzzle('the-last-rune');
+        g.flow.completePuzzle('the-last-rune');
+        g.flow.finishSolve();
+      },
+      MACHINE_IDS as unknown as string[],
+    );
+    const skip = page.locator('.lr-end-skip');
+    await expect(skip).toBeVisible({ timeout: 30_000 });
+    await skip.tap();
+    await expect(page.locator('.lr-end-card')).toHaveAttribute('data-in', '', { timeout: 20_000 });
+    await page.waitForTimeout(1400);
+    const app = await appBox(page);
+    const sels = [
+      '.lr-end-card a.lr-end-join',
+      '.lr-end-card a.lr-end-coffee',
+      '.lr-end-card .tc-link-copy',
+      '.lr-end-card .lr-end-links:last-of-type .tc-link-copy',
+      '.lr-end-card .lr-end-back',
+    ];
+    const boxes: Box[] = [];
+    for (const sel of sels) {
+      const c = await control(page, sel);
+      expect(c.h, `${sel} drawn height`).toBeGreaterThanOrEqual(39.5);
+      expect(c.hit.h, `${sel} hit height`).toBeGreaterThanOrEqual(43.5);
+      expect(c.hit.w, `${sel} hit width`).toBeGreaterThanOrEqual(43.5);
+      expect(c.box.l, `${sel} left`).toBeGreaterThanOrEqual(app.l - 0.5);
+      expect(c.box.r, `${sel} right`).toBeLessThanOrEqual(app.r + 0.5);
+      expect(c.box.t, `${sel} top`).toBeGreaterThanOrEqual(app.t - 0.5);
+      expect(c.box.b, `${sel} bottom`).toBeLessThanOrEqual(app.b + 0.5);
+      boxes.push(c.box);
+    }
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++)
+        if (sels[i] !== sels[j])
+          expect(meets(boxes[i]!, boxes[j]!), `${sels[i]} meets ${sels[j]}`).toBe(false);
+    const card = (await boxOf(page, '.lr-end-card'))!;
+    const slip = (await boxOf(page, '.lr-end-safety'))!;
+    expect(card.b, 'card ends on screen').toBeLessThanOrEqual(app.b + 0.5);
+    expect(card.t, 'card clears the slip').toBeGreaterThanOrEqual(slip.b);
+    // Back to the hall really takes the tap: the topmost element at its centre is Back.
+    const back = boxes[4]!;
+    const hit = await page.evaluate(
+      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.lr-end-back'),
+      { x: (back.l + back.r) / 2, y: (back.t + back.b) / 2 },
+    );
+    expect(hit, 'Back to the hall is tappable').toBe(true);
+    // ...and the clipboard prop (pointer-events: none, so invisible to hit-testing) is not drawn
+    // over any control: at this height it has no clear rest, so its page is hidden.
+    const clipShown = await page.evaluate(() => {
+      const n = document.querySelector<HTMLElement>('.lr-clip-note');
+      return (
+        !!n && getComputedStyle(n).visibility !== 'hidden' && n.getBoundingClientRect().width > 0
+      );
+    });
+    if (clipShown) {
+      const clip = (await boxOf(page, '.lr-clip-note'))!;
+      for (const b of boxes) expect(meets(b, clip), 'the clipboard covers a control').toBe(false);
+    }
+    await page.screenshot({ path: 'docs/design/screens/local/mobile-ending-short-endcard.png' });
+    await page.locator('.lr-end-card .lr-end-back').tap();
+    await page.waitForFunction(() => (window as G).__game.flow.state === 'hall');
+  });
+});
