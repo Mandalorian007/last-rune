@@ -14,13 +14,13 @@ describe('rewardsLine: several rewards in one end-card line', () => {
       'Cloak of the Last Rune added to your Stormwatch wardrobe.',
     );
     expect(rewardsLine({ items: [CLOAK], achievements: [] }, true)).toBe(
-      'Cloak of the Last Rune is waiting for you.',
+      'Cloak of the Last Rune is waiting in Stormwatch.',
     );
     expect(rewardsLine({ items: [], achievements: ['Steady Hands'] }, false)).toBe(
       'Achievement unlocked: Steady Hands.',
     );
     expect(rewardsLine({ items: [], achievements: ['Steady Hands'] }, true)).toBe(
-      'The Steady Hands achievement is waiting for you.',
+      'The Steady Hands achievement is waiting in Stormwatch.',
     );
   });
   it('several: counted, the one piece named', () => {
@@ -28,7 +28,7 @@ describe('rewardsLine: several rewards in one end-card line', () => {
       'Cloak of the Last Rune and 1 achievement added to Stormwatch.',
     );
     expect(rewardsLine({ items: [CLOAK, JOURNAL], achievements: ['A', 'B', 'C', 'D'] }, true)).toBe(
-      '2 wardrobe pieces and 4 achievements are waiting for you.',
+      '2 wardrobe pieces and 4 achievements are waiting in Stormwatch.',
     );
     expect(rewardsLine({ items: [], achievements: ['A', 'B'] }, false)).toBe(
       '2 achievements added to Stormwatch.',

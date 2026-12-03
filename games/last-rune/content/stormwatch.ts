@@ -8,7 +8,8 @@ export const SW_COPY = {
   unlink: 'Unlink',
   heading: 'Discord',
   /** Settings, signed out. */
-  pitch: 'Link Discord to collect rewards in your Stormwatch wardrobe.',
+  pitch:
+    'Link Discord to collect rewards in your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord.',
   /** End card, signed out, nothing known to be waiting. */
   endPitch: 'Rewards go to your Stormwatch wardrobe.',
   linkedAs: (name: string) => `Linked as ${name}.`,
@@ -17,11 +18,12 @@ export const SW_COPY = {
   /** An achievement came back to a linked player. */
   achievement: (title: string) => `Achievement unlocked: ${title}.`,
   /** One reward waiting for an unlinked player (end card, settings). */
-  waiting: (title: string) => `${title} is waiting for you.`,
+  waiting: (title: string) => `${title} is waiting in Stormwatch.`,
   /** The quiet note when a reward is waiting (title screen toast, settings). */
-  waitingNote: 'You have a reward waiting. Link Discord to claim it.',
+  waitingNote: 'You have a Stormwatch reward waiting.',
   confirmTitle: 'Link Discord',
-  confirmBody: 'You’ll sign in with Discord, then come straight back here. Your progress is saved.',
+  confirmBody:
+    'Rewards go to your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord. You’ll sign in with Discord, then come straight back here. Your progress is saved.',
   confirmGo: 'Go to Discord',
   cancel: 'Cancel',
   linkedToast: (name: string) => `Discord linked as ${name}.`,
@@ -44,7 +46,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /**
  * Several rewards in one short line (the end card has room for one), e.g. "Cloak of the
  * Last Rune and 4 achievements added to Stormwatch." One reward keeps its own wording.
- * `waiting`: held for an unlinked player ("… are waiting for you."). Null when there is none.
+ * `waiting`: held for an unlinked player ("… are waiting in Stormwatch."). Null when there is none.
  */
 export function rewardsLine(r: RewardSummary, waiting: boolean): string | null {
   const { items, achievements: ach } = r;
@@ -65,5 +67,5 @@ export function rewardsLine(r: RewardSummary, waiting: boolean): string | null {
     ach.length ? plural(ach.length, 'achievement', 'achievements') : null,
   ].filter(Boolean);
   const what = parts.join(' and ');
-  return waiting ? `${what} are waiting for you.` : `${what} added to Stormwatch.`;
+  return waiting ? `${what} are waiting in Stormwatch.` : `${what} added to Stormwatch.`;
 }
