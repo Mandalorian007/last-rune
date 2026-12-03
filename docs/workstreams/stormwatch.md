@@ -180,10 +180,15 @@ Main brought 44 px touch targets (`fix/touch-targets`) and the launch runbook do
 
 1. In the worktree, check `pnpm view @thunderclap-engine/engine@2.1.0 version`, `pnpm view @thunderclap-engine/host-electron@0.4.0 version` and `pnpm view @thunderclap-engine/stormwatch@0.1.0 version`. If a number differs, fix the ranges in `package.json`.
 2. Run `pnpm install`, which regenerates `pnpm-lock.yaml` from npm. Confirm that `git diff pnpm-lock.yaml` names only registry tarballs, with no `file:` entries.
-3. Run the gates:
+3. Wire up `BrowserSignIn.closesBrowser`, which is new in stormwatch for engine 2.1.0. It is not in the local tarball this branch was built against, so this step has no code yet. The flag is `false` on Android, the desktop shell and installed PWAs, and `true` only on Capacitor iOS, where the in-app browser closes by itself.
+   - Seam: add `closesBrowser: boolean` to the game's `BrowserSignIn` in `stormwatch/index.ts`. `real.ts` passes the package's value through. `fake.ts` defaults to `false` and returns `true` under a new `sw_closes_browser=1` flag. `noop.ts` needs nothing.
+   - Copy: add `SW_COPY.waitClose` in `content/stormwatch.ts`: "When Discord says you're signed in, close the browser to come back." Use the typographic apostrophe (’), like the rest of `SW_COPY`.
+   - UI: in `ui/stormwatch-ui.ts`, when `signIn.closesBrowser` is `false`, the waiting panel shows that line under the hint, once it is waiting (opened, resumed, or after Open sign-in). When the flag is `true` it doesn't show.
+   - Tests: in the e2e desktop app suite, the "links when done" test asserts the panel contains the line. A new case with `sw_closes_browser=1` asserts the line is absent. In the iPad, phone and short phone panel-fit test, the line is on screen (add `.lr-sw-wait-close` or whatever class it gets to the selector). `real.test.ts` checks the flag passes through from the package.
+4. Run the gates:
    - `pnpm check`
    - `env -u NODE_ENV pnpm build`
    - `env -u NODE_ENV pnpm exec playwright test tests/e2e/stormwatch.spec.ts tests/e2e/link-copy.spec.ts tests/e2e/layout-fit.spec.ts tests/e2e/title.spec.ts`
    - Optionally `pnpm test:e2e:desktop`.
-4. Run `git add pnpm-lock.yaml && git commit -m "deps: lockfile for engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0"`, then merge.
-5. Turning the hub on is a separate step and needs a PM decision. Set `STORMWATCH_HUB_URL` in `config.ts`, then run `node scripts/desktop/connect.mjs` and commit the `package.json` change. The hub's manifest must list the web origin(s) as `return_to` and allow CORS from them.
+5. Commit step 3's code. Then run `git add pnpm-lock.yaml && git commit -m "deps: lockfile for engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0"`, then merge.
+6. Turning the hub on is a separate step and needs a PM decision. Set `STORMWATCH_HUB_URL` in `config.ts`, then run `node scripts/desktop/connect.mjs` and commit the `package.json` change. The hub's manifest must list the web origin(s) as `return_to` and allow CORS from them.
