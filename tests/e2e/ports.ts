@@ -1,20 +1,26 @@
 /**
- * E2E server ports, shared by playwright.config.ts and the specs.
+ * E2E server ports, shared by playwright.config.ts, scripts/cover and the specs.
  *
- * Several worktree agents may run `pnpm test:e2e` at once, and `reuseExistingServer` would
- * silently test whichever build already holds a port. So each checkout gets its own offset:
- * `E2E_PORT_OFFSET` if set, else a stable offset derived from the checkout path for git
- * worktrees under `.claude/worktrees/`, else 0 (the main checkout keeps the documented ports).
+ * Several checkouts may run `pnpm test:e2e` at once, and `reuseExistingServer` would silently
+ * test whichever build already holds a port. So each run picks its own offset (port-offset.ts):
+ * `E2E_PORT_OFFSET` if set, else 0 for the main checkout or a stable per-worktree hash for any git
+ * worktree, moved along to the first offset whose ports are all free.
+ *
+ * The choice is written back to `process.env.E2E_PORT_OFFSET`, so Playwright workers and the
+ * webServer commands, which inherit the runner's environment, use exactly these ports.
  */
-import { createHash } from 'node:crypto';
+import { chooseOffset } from './port-offset';
 
 function offset(): number {
-  const env = process.env.E2E_PORT_OFFSET;
-  if (env !== undefined && env !== '') return Number(env);
-  const cwd = process.cwd();
-  if (!cwd.includes('/.claude/worktrees/')) return 0;
-  const n = createHash('sha1').update(cwd).digest().readUInt16BE(0);
-  return 10 + (n % 90) * 10; // 10..900, step 10
+  const given = process.env.E2E_PORT_OFFSET;
+  const chosen = chooseOffset(given, process.cwd());
+  if (given === undefined || given === '') {
+    // Printed once, by the runner; workers inherit the env var below and skip this.
+    if (chosen !== 0)
+      console.log(`e2e ports: E2E_PORT_OFFSET=${chosen} (picked for this checkout)`);
+    process.env.E2E_PORT_OFFSET = String(chosen);
+  }
+  return chosen;
 }
 
 export const PORT_OFFSET = offset();

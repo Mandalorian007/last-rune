@@ -17,7 +17,7 @@ pnpm check          # typecheck + lint + check:boundaries + unit tests  ← must
 pnpm check:boundaries  # import-boundary check (scripts/check-boundaries.mjs)
 pnpm fix            # format + safe lint fixes + organize imports, whole repo
 pnpm build          # typecheck + production build to dist/
-pnpm test:e2e       # Playwright (ports in tests/e2e/ports.ts; worktrees auto-offset, or E2E_PORT_OFFSET)
+pnpm test:e2e       # Playwright (ports in tests/e2e/ports.ts: worktrees auto-offset past taken ports, or set E2E_PORT_OFFSET)
 pnpm baseline       # screenshot diff against the v1.0 set (BASELINE_UPDATE=1 rewrites it)
 pnpm desktop:dev    # thunderclap-desktop dev: the npm Electron shell around a Vite dev server
 pnpm desktop:build  # after pnpm build: unsigned desktop app into dist/desktop/ (thunderclap-desktop package; its `prePackage` step draws the icon; identity in package.json `thunderclap.desktop`)

@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E smoke for the production build. Run with `pnpm test:e2e` (see tests/e2e/README.md).
 //
-// Servers (ports from tests/e2e/ports.ts; worktrees get their own offset):
+// Servers (ports from tests/e2e/ports.ts; each worktree gets its own offset, moved past taken
+// ports, so it never reuses another checkout's servers):
 //   - vite preview of dist/ at http://localhost:4173 (top-level page)
 //   - vite dev at http://127.0.0.1:5175 (DEV-only handles for story e2e)
 // Embedding in a cross-site iframe is an engine host check (thunderclap-engine/packages/engine/e2e, D-047).
@@ -46,6 +47,8 @@ const previewCommand = process.env.E2E_SKIP_BUILD
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Specs only: tests/e2e/*.test.ts are vitest unit tests (port-offset.test.ts).
+  testMatch: '**/*.spec.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
