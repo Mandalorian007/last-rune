@@ -11,10 +11,17 @@ pnpm exec playwright test --headed      # watch it
 
 | URL | What |
 |---|---|
-Ports come from `tests/e2e/ports.ts`. Inside a `.claude/worktrees/` checkout they shift by a stable per-worktree offset (or set `E2E_PORT_OFFSET`), so parallel agents never reuse each other's servers.
-
 | `http://localhost:4173` | `vite preview` of `dist/` (top-level page) |
 | `http://127.0.0.1:5175` | `vite dev` (DEV-only handles for story e2e) |
+
+Those are the main checkout's ports. `tests/e2e/ports.ts` (logic in `port-offset.ts`) picks an offset for each run, so parallel checkouts never reuse each other's servers:
+
+- `E2E_PORT_OFFSET`, if set, is used as given. Nothing is probed.
+- Otherwise the main checkout starts at 0 and any git worktree (under `.claude/worktrees/` or a linked `git worktree add ../last-rune-wt-x`) starts at a stable hash of its root path: one of 500 slots, 10 to 5000 in steps of 10.
+- From there it takes the first offset whose ports (preview, dev and the `pnpm social` cover port 6290) are all free on 127.0.0.1 and ::1, skipping ports browsers refuse to load. So a server left up by main or another worktree moves this run along instead of being reused.
+- The choice is written back to `E2E_PORT_OFFSET` so workers and webServer commands agree, and a non-zero pick is printed once at the start (`e2e ports: E2E_PORT_OFFSET=…`). Set it yourself when you need a known port.
+
+`port-offset.test.ts` is a vitest unit test (run by `pnpm test`); Playwright only runs `*.spec.ts`.
 
 The cross-site iframe embed (an itch.io-style host) is an engine platform check: `thunderclap-engine/packages/engine/e2e/host.spec.ts`.
 
