@@ -8,9 +8,9 @@ Until step 8, nothing a player sees changes: the shipped game has `STORMWATCH_HU
 
 ## A. User: publish the engine packages
 
-Follow `thunderclap-engine/docs/release-2.1.0-checklist.md` (on branch `chore/release-2.1.0` until the PM merges it; background in `docs/releasing.md`, "One-time setup").
+Follow `thunderclap-engine/docs/release-2.1.0-checklist.md` (on engine `main`; background in `docs/releasing.md`, "One-time setup").
 
-1. **PM merges `chore/release-2.1.0`** to engine `main` and pushes; CI green on that push.
+1. **PM merges `chore/release-2.1.0`** to engine `main` and pushes; CI green on that push. Done 2026-12-03 (539c3d3), after `feat/stormwatch-form-post`. Pack and tag from the latest `main` only.
 2. **`@thunderclap-engine/stormwatch` 0.1.0, by hand, once.** Pack from a clean `main` after the merge (the peer range must read `>=2.1.0 <3`), then `npm publish <tgz> --access public --provenance=false`. Checklist §1–2.
 3. **Its trusted publisher.** npmjs.com → the package → Settings → Trusted publishing → GitHub Actions, `Mandalorian007` / `thunderclap-engine` / `publish.yml`. Then *Require two-factor authentication and disallow tokens*. Checklist §3.
 4. **Cut and push the tag.** `pnpm release 2.1.0 --tag` (runs `pnpm check` and the full Mac e2e; no `--skip-checks`), then push. `publish.yml` publishes engine **2.1.0**, host-electron **0.4.0**, host-capacitor **0.2.0** (minor, `closeExternal`) and host-pwa 0.1.3, and skips stormwatch (already on npm). Checklist §4 onward.

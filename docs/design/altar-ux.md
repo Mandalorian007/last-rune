@@ -175,7 +175,7 @@ FUSE reacts through `reactionLine(outcome, gems)`. Any edit returns the altar to
 ## Solve moment
 
 About 4.6 s on first solve, 2.6 s on replay. The beats are: light flood and chime (0 s), the
-granted gem rising off the altar (0.9 s), the card with `X restored`, `New gem: Y` and its codex
+granted gem rising off the altar (0.9 s), the card with `X restored`, `Y is yours now` and its codex
 line (1.7 s), then journal pages (2.4 s) and Continue. The first press reveals everything; the
 second continues. Reduced motion shows the whole card at once and has no motes or shake.
 
