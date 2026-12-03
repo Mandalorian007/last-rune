@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@thunderclap-engine/engine": "^2.1.0",
-    "@thunderclap-engine/host-electron": "^0.3.1",
+    "@thunderclap-engine/host-electron": "^0.4.0",
     "@thunderclap-engine/stormwatch": "^0.1.0"
   },
   "devDependencies": {
