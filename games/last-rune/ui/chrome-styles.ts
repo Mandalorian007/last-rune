@@ -410,7 +410,7 @@ ${C} .tc-region[data-region="left"] { align-items: flex-start; }
    the bottom (portrait); the menu a row along the bottom (landscape) or a column under the
    picture (portrait). ─────────────────────────────────────────────────────────── */
 ${C} .tc-region[data-region="top"] { justify-content: flex-start; }
-${C} .lr-fullscreen { position: relative; inset: auto; min-height: 36px; padding: 0 12px; font-size: 13px; }
+${C} .lr-fullscreen { position: relative; inset: auto; min-height: var(--tc-tap-min, 44px); padding: 0 12px; font-size: 13px; }
 ${C} .lr-release { position: relative; inset: auto; margin: 0; font-size: 12px; }
 ${C} .tc-link.lr-title-links { position: relative; inset: auto; margin-left: auto; align-items: flex-end; }
 ${C} .tc-region[data-region="bottom"] .tc-link.lr-title-links { margin: 0 auto; align-items: center; }
@@ -511,9 +511,16 @@ ${C} .lr-settings-tab { min-height: var(--tc-tap-min); }
 ${C} .lr-settings-tabs { top: 2px; border-radius: 22px; }
 ${C} .lr-settings-host .tc-panel-title { line-height: var(--tc-tap-min); }
 ${C} .lr-panel-x { top: 2px; right: 2px; width: var(--tc-tap-min); height: var(--tc-tap-min); }
-/* The top bar is 40 px inside its padding (the engine's 52 px phone row): Full screen fills it,
-   and its ::before still reaches 46. */
-${C} .lr-fullscreen { min-height: 40px; }
+/* The phone top row is 48 px (CHROME_LAYOUT); the engine's 4 px region padding left 40 inside.
+   Until the engine's --tc-bar-pad lands, the top region pads 2 px top and bottom, so Full screen
+   and anything else in that row are drawn a full 44 px tap and the overflow check stays quiet. */
+${C} .tc-region[data-region="top"] { padding-block: 2px; }
+${C} .tc-region[data-region="top"] > :is(button, a[href], [role="button"]) {
+  min-height: var(--tc-tap-min, 44px);
+}
+/* Upright title: the links row is 44 px on the SE (frac 0.06, min 44); with 44 px links the
+   engine's 4 px pad overflowed it. No vertical pad there; the links sit centred in the row. */
+${CP} .tc-region[data-region="bottom"]:has(> .lr-title-links) { padding-block: 0; align-items: center; }
 ${C} .lr-settings .lr-save-box textarea { height: var(--tc-tap-min); }
 ${C} .lr-codex { padding-right: 54px; }
 ${C} .lr-codex-close { right: 5px; width: var(--tc-tap-min); height: var(--tc-tap-min); }

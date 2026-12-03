@@ -17,8 +17,7 @@ Branch `fix/touch-targets`. The only source change is `games/last-rune/ui/chrome
 
 ## Left under 44 drawn (each keeps a 44+ invisible `::before` hit area)
 
-- Full screen on phones: 40, the engine's 52 px phone top row has 40 px inside its padding (a 44 px
-  button trips the layout-overflow guard). Engine gap if we want more: a 56 px phone top row.
+- ~~Full screen on phones: 40~~ fixed in `fix/fullscreen-44` (below).
 - Altar "Next new piece": 36, budgeted altar-column lane.
 - Phone Codex page tabs: 36, every Codex page must fit above them on the SE.
 
@@ -28,3 +27,16 @@ Branch `fix/touch-targets`. The only source change is `games/last-rune/ui/chrome
   (scroll thumb shown); it used to fit whole.
 
 Gates: `pnpm check`, `env -u NODE_ENV pnpm build`, e2e layout-fit + title + stormwatch (35 passed).
+
+## fix/fullscreen-44 (2026-12-02)
+
+- Phone top row (48 px, `CHROME_LAYOUT`) padded 2 px top and bottom instead of the engine's 4, so
+  Full screen and any direct control in that row are drawn `var(--tc-tap-min, 44px)`: 40 → 44 on
+  every phone, landscape and portrait, no overflow. Row heights unchanged. Drop the game-side pad
+  when the engine ships `--tc-bar-pad` (engine gap, already planned upstream).
+- Upright title links row (44 px on the SE): its 44 px links overflowed the engine's 4 px pad
+  (a pre-existing overflow from the touch-targets pass, se/iphone portrait). No vertical pad there,
+  links centred.
+- New e2e `tests/e2e/touch-targets.spec.ts`: top-row controls ≥ tap-min and inside the row, no
+  `layout.overflows()` and no `[layout]` warning, on the four phones in both orientations and the
+  short phone in landscape.
