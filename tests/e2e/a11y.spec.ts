@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { puzzleFor } from '../../games/last-rune/content/puzzles';
 import { initialState } from '../../games/last-rune/rules/progression';
 import { deriveHall, focusOrder } from '../../games/last-rune/scenes/hall/hall-state';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { expect, type Page, test } from './fixtures';
 import { DEV_URL, PREVIEW_URL, pressKey, trackProblems, waitForBoot } from './helpers';
 
@@ -196,11 +197,12 @@ test('solve, journal and end card: axe, Esc and the end card Tab order', async (
   await expectNoAxeViolations(page, 'end card');
   const join = page.locator('.lr-end-card a.lr-end-join');
   await join.focus();
-  // Tab order: Join, its Copy link, Ko-fi, its Copy link, Back.
+  // Tab order: Join, its Copy link, Ko-fi, its Copy link, Link Discord (with a hub), Back.
   for (const sel of [
     '[data-action="ending-join-copy"]',
     '.lr-end-card a.lr-end-coffee',
     '[data-action="ending-coffee-copy"]',
+    ...(STORMWATCH_HUB_URL === null ? [] : ['.lr-end-card .lr-end-sw-link']),
   ]) {
     await page.keyboard.press('Tab');
     await expect(page.locator(sel)).toBeFocused();

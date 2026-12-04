@@ -47,6 +47,25 @@ async function stubHub(context: BrowserContext) {
 }
 
 export const test = base.extend<{ layoutWarnings: string[]; noLiveHub: undefined }>({
+  // Contexts a spec makes itself (`browser.newContext`, `browser.newPage`) get the stub too.
+  browser: [
+    async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await stubHub(context);
+        return context;
+      };
+      const newPage = browser.newPage.bind(browser);
+      browser.newPage = async (options) => {
+        const page = await newPage(options);
+        await stubHub(page.context());
+        return page;
+      };
+      await use(browser);
+    },
+    { scope: 'worker' },
+  ],
   noLiveHub: [
     async ({ context }, use) => {
       await stubHub(context);

@@ -342,7 +342,7 @@ for (const vp of PHONES) {
         '.lr-end-card a.lr-end-join',
         '.lr-end-card a.lr-end-coffee',
         '.lr-end-card .tc-link-copy',
-        '.lr-end-card .lr-end-links:last-of-type .tc-link-copy',
+        '.lr-end-card [data-action="ending-coffee-copy"]',
         '.lr-end-card .lr-end-back',
       ];
       const boxes: Box[] = [];
@@ -515,7 +515,7 @@ test.describe(SHORT_PHONE.name, () => {
       '.lr-end-card a.lr-end-join',
       '.lr-end-card a.lr-end-coffee',
       '.lr-end-card .tc-link-copy',
-      '.lr-end-card .lr-end-links:last-of-type .tc-link-copy',
+      '.lr-end-card [data-action="ending-coffee-copy"]',
       '.lr-end-card .lr-end-back',
     ];
     const boxes: Box[] = [];

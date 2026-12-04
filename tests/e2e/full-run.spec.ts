@@ -12,6 +12,7 @@ import {
 } from '../../games/last-rune/rules/progression';
 import { GEM_KINDS, type MachineId } from '../../games/last-rune/rules/types';
 import { deriveHall, focusOrder } from '../../games/last-rune/scenes/hall/hall-state';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { cursorKeys, nextGem, turnKeys } from './altar-keys';
 import { type BrowserContext, expect, type Page, test } from './fixtures';
 import { PREVIEW_URL, pressKey, readSave, trackProblems, waitFrames } from './helpers';
@@ -482,9 +483,10 @@ test.describe('full run (prod build, keyboard only)', () => {
     await beat('hall-complete');
     expect((await readSave(page))?.progress.solved).toEqual(ORDER);
     expect(problems).toEqual([]);
-    // D-055: the run (start, all 16, the ending) went through the Stormwatch seam with no hub
-    // set: not one request left the origin, and no Link Discord control was ever shown.
-    expect(offOrigin).toEqual([]);
-    await expect(page.locator('.lr-sw-link, .lr-end-sw, .lr-sw-settings')).toHaveCount(0);
+    // D-055: the run (start, all 16, the ending) went through the Stormwatch seam. Nothing left
+    // the origin but the hub (stubbed in fixtures.ts), and with no hub no Link Discord was shown.
+    const hub = STORMWATCH_HUB_URL ? new URL(STORMWATCH_HUB_URL).origin : null;
+    expect(offOrigin.filter((u) => new URL(u).origin !== hub)).toEqual([]);
+    if (!hub) await expect(page.locator('.lr-sw-link, .lr-end-sw, .lr-sw-settings')).toHaveCount(0);
   });
 });

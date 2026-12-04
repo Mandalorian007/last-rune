@@ -1,4 +1,5 @@
 import { hallLines } from '../../games/last-rune/content/lines';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { expect, type Page, test } from './fixtures';
 import { DEV_URL, waitFrames } from './helpers';
 
@@ -537,7 +538,11 @@ for (const vp of PHONES) {
       await expect(page.locator('.lr-settings')).toBeVisible();
       await waitFrames(page, 4);
       const tabs6 = page.locator('.lr-settings-tab');
-      await expect(tabs6).toHaveText(['Sound & Comfort', 'Graphics & Save']);
+      await expect(tabs6).toHaveText([
+        'Sound & Comfort',
+        'Graphics & Save',
+        ...(STORMWATCH_HUB_URL === null ? [] : ['Discord']),
+      ]);
       await expect(tabs6.nth(0)).toHaveAttribute('aria-selected', 'true');
       await tabs6.nth(1).click();
       await expect(tabs6.nth(1)).toHaveAttribute('aria-selected', 'true');
