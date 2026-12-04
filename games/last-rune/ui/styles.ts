@@ -392,6 +392,14 @@ const CSS = /* css */ `
 .tc-overlay .lr-settings .lr-sw-settings .lr-sw-waiting { color: var(--tc-color-accent); }
 .tc-overlay .lr-settings .lr-sw-settings .lr-sw-unlink-note { font-size: 22px; opacity: 0.8; margin-top: 8px; }
 .tc-overlay .lr-settings .lr-sw-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* Desktop and tablet (two columns, no tabs): Link Discord or Unlink sits on the heading's row and the
+   pitch is note-sized, so the whole panel still fits 720p at 150% text without scrolling. */
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 14px; row-gap: 4px; }
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings > h3 { grid-row: 1; grid-column: 1; }
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings > .lr-sw-row { grid-row: 1; grid-column: 2; justify-self: end; }
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings > p { grid-column: 1 / -1; }
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings .lr-note { font-size: 22px; }
+.tc-overlay .lr-settings-cols:not([role="tabpanel"]) .lr-sw-settings .lr-sw-unlink-note { font-size: 20px; margin-top: 0; }
 .tc-overlay .lr-sw-toast { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .tc-overlay .lr-sw-toast .tc-button { font-size: 22px; min-height: 44px; padding: 0 18px; }
 /* Desktop's browser sign-in: "Finish signing in in your browser…" with three slow dots. */
