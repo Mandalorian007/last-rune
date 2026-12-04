@@ -1,5 +1,5 @@
 /**
- * The real Stormwatch client (D-055): `@thunderclap-engine/stormwatch` (hub HTTP, Discord sign-in,
+ * The real Stormwatch client (D-055): `@thunderclap-engine/engine/stormwatch` (hub HTTP, Discord sign-in,
  * session, pending reads) plus the engine's durable events outbox
  * (`@thunderclap-engine/engine/events`), adapted to the game's seam (./client.ts). ./index.ts
  * builds it only when `STORMWATCH_HUB_URL` is set; with no URL nothing here runs.
@@ -33,7 +33,7 @@ import {
   type SignInResult as PackageSignInResult,
   type StormwatchMe,
   type StormwatchPage,
-} from '@thunderclap-engine/stormwatch';
+} from '@thunderclap-engine/engine/stormwatch';
 import type {
   BrowserSignIn,
   GrantMode,

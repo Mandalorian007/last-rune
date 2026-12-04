@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@thunderclap-engine/engine':
-        specifier: ^2.0.4
-        version: 2.0.4
+        specifier: ^2.2.0
+        version: 2.2.0
       '@thunderclap-engine/host-electron':
-        specifier: ^0.3.1
-        version: 0.3.1(@thunderclap-engine/engine@2.0.4)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+        specifier: ^0.4.0
+        version: 0.4.0(@thunderclap-engine/engine@2.2.0)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.0
@@ -475,12 +475,12 @@ packages:
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
     engines: {node: '>=10'}
 
-  '@thunderclap-engine/engine@2.0.4':
-    resolution: {integrity: sha512-ds7/ViUnKIsQK2j2w3LddOa1JA0JBfH68O4VIvZqDWRS33/yEGELOtEiQIeUy2yEBUPHbzMFKKNmcdKNsUBaOA==}
+  '@thunderclap-engine/engine@2.2.0':
+    resolution: {integrity: sha512-aCOTNa2Ug51IBtlagIz1oWWUNbDERZpjCeO5WhC516Cc9ckDnum7ALbs0959nom4McatnkFtQfOq+PrDcfxPhg==}
     engines: {node: '>=22'}
 
-  '@thunderclap-engine/host-electron@0.3.1':
-    resolution: {integrity: sha512-keGyzSyD6yn84RRC5syKEF4pVkC1ggKWllzzu8JEZjZhUtQT7JkirHIlPYzeIgsQm2GaPmk0zKG+ltfVe9XcFQ==}
+  '@thunderclap-engine/host-electron@0.4.0':
+    resolution: {integrity: sha512-BSfYxcufs3/Io/lvAyvR8q9GHZlVmE2HwsmsVWwW+oqSiPEpxjWn9uJzktlzDly8dMZbu0aBWZrUzjgt3628ZA==}
     hasBin: true
     peerDependencies:
       '@thunderclap-engine/engine': ^1.0.0 || >=2.0.0-next.0 <3
@@ -2195,11 +2195,11 @@ snapshots:
     dependencies:
       defer-to-connect: 2.0.1
 
-  '@thunderclap-engine/engine@2.0.4': {}
+  '@thunderclap-engine/engine@2.2.0': {}
 
-  '@thunderclap-engine/host-electron@0.3.1(@thunderclap-engine/engine@2.0.4)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
+  '@thunderclap-engine/host-electron@0.4.0(@thunderclap-engine/engine@2.2.0)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
     dependencies:
-      '@thunderclap-engine/engine': 2.0.4
+      '@thunderclap-engine/engine': 2.2.0
     optionalDependencies:
       electron: 45.2.2
       electron-builder: 26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0))

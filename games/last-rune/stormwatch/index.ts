@@ -3,7 +3,7 @@
  * implementation:
  *   - `?sw=fake` on a dev build: the local fake (./fake.ts), for e2e and screenshots;
  *   - `STORMWATCH_HUB_URL` null (the committed default): the no-op client, no network, no UI;
- *   - otherwise: the real client (./real.ts) on `@thunderclap-engine/stormwatch`.
+ *   - otherwise: the real client (./real.ts) on `@thunderclap-engine/engine/stormwatch`.
  */
 import type { Host } from '@thunderclap-engine/engine/host';
 import type { StormwatchClient } from './client';

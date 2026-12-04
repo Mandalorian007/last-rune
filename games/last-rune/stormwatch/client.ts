@@ -8,7 +8,7 @@
  *     Stormwatch controls at all.
  *   - `createFakeClient` (./fake.ts): dev builds only (`?sw=fake`), for e2e and screenshots.
  *     Simulates grants, pending rewards, sign-in success and errors, locally.
- *   - `createRealClient` (./real.ts): `@thunderclap-engine/stormwatch` plus the engine's durable
+ *   - `createRealClient` (./real.ts): `@thunderclap-engine/engine/stormwatch` plus the engine's durable
  *     events outbox, used whenever `STORMWATCH_HUB_URL` is set.
  *
  * Rules (D-055): the game emits facts only; rewards are the hub's call. Signing in is optional,
@@ -19,9 +19,9 @@
  * A reward the hub granted: the hub's wire type, as the engine package declares it. `title` is
  * what the toast shows; `claimed` is false while owned by an unlinked player ("sign in to claim").
  */
-export type { Grant } from '@thunderclap-engine/stormwatch';
+export type { Grant } from '@thunderclap-engine/engine/stormwatch';
 
-import type { Grant } from '@thunderclap-engine/stormwatch';
+import type { Grant } from '@thunderclap-engine/engine/stormwatch';
 
 /** The linked Discord account, as far as the game needs it. */
 export interface StormwatchSession {

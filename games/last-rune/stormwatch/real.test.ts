@@ -1,7 +1,7 @@
 import { loadPlayerIdentity } from '@thunderclap-engine/engine/events';
 import type { Host } from '@thunderclap-engine/engine/host';
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
-import type { Grant } from '@thunderclap-engine/stormwatch';
+import type { Grant } from '@thunderclap-engine/engine/stormwatch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GrantMode } from './client';
 import { CLAIM_KEY, createRealClient, NAME_KEY } from './real';
@@ -77,8 +77,39 @@ const acceptAll =
     });
   };
 
+/** A hidden form the sign-in builds and submits (engine 2.2: a top-level POST, not a redirect). */
+interface FakeEl {
+  tag: string;
+  method?: string;
+  action?: string;
+  type?: string;
+  name?: string;
+  value?: string;
+  style: Record<string, string>;
+  children: FakeEl[];
+  append(child: FakeEl): void;
+  submit(): void;
+}
+
+function fakeDocument() {
+  const submitted: FakeEl[] = [];
+  const el = (tag: string): FakeEl => ({
+    tag,
+    style: {},
+    children: [],
+    append(child) {
+      this.children.push(child);
+    },
+    submit() {
+      submitted.push(this);
+    },
+  });
+  return { submitted, body: el('body'), createElement: el };
+}
+
 function fakePage(hash = '') {
   const page = {
+    document: fakeDocument(),
     location: {
       href: `https://game.test/play/${hash ? `#${hash}` : ''}`,
       hash: hash ? `#${hash}` : '',
@@ -106,7 +137,8 @@ function setup(
     hubUrl: HUB,
     fetch: hub.fetch,
     storage,
-    page,
+    // The fake document is only the parts the sign-in form touches.
+    page: page as unknown as NonNullable<Parameters<typeof createRealClient>[0]['page']>,
     win: null,
     liveDelayMs: 100,
     pollMs: 1000,
@@ -232,10 +264,13 @@ describe('real Stormwatch client', () => {
 
     client.signIn();
     expect(storage.getItem(CLAIM_KEY)).toBe(JSON.stringify(['g-cloak']));
-    const to = new URL(page.location.assign.mock.calls[0]![0] as string);
-    expect(to.origin + to.pathname).toBe(`${HUB}/v1/link/discord/start`);
-    expect(to.searchParams.get('game_id')).toBe('lastrune');
-    expect(to.searchParams.get('return_to')).toBe('https://game.test/play/');
+    const [form] = page.document.submitted;
+    expect(form?.method).toBe('POST');
+    expect(form?.action).toBe(`${HUB}/v1/link/discord/start`);
+    const fields = Object.fromEntries(form!.children.map((i) => [i.name, i.value]));
+    expect(fields.game_id).toBe('lastrune');
+    expect(fields.player_id).toBe(client.events.identity.playerId);
+    expect(fields.return_to).toBe('https://game.test/play/');
   });
 
   it('the sign-in return: clears the hash, names the account, announces what linking claimed', async () => {
