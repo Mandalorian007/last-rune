@@ -28,6 +28,11 @@ export interface SettingsPanelDeps {
   readonly account?: () => HTMLElement | null;
   /** Progress was replaced (import) or wiped (reset): rebuild scenes from the save. */
   readonly onProgressReplaced: (why: 'import' | 'reset') => void;
+  /**
+   * Open on the Discord section (the title's Link Discord status, D-055): its tab on a phone; on
+   * desktop and tablets, where both columns show at once, it is scrolled into view.
+   */
+  readonly section?: 'discord';
 }
 
 const BUSES: { bus: BusName; label: string }[] = [
@@ -261,6 +266,7 @@ export function openSettings(deps: SettingsPanelDeps): void {
       dismissible: true,
       className: 'lr-settings-host',
     });
+    if (deps.section === 'discord') account?.scrollIntoView({ block: 'nearest' });
     return;
   }
 
@@ -378,6 +384,8 @@ export function openSettings(deps: SettingsPanelDeps): void {
     fold();
   }
   for (const p of pages) p.body.addEventListener('scroll', sync, { passive: true });
+  const start = deps.section === 'discord' && account ? pages.length - 1 : 0;
+  if (start) show(start);
   requestAnimationFrame(() => {
     fold();
     refold.observe(ui.root);

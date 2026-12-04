@@ -101,3 +101,15 @@ describe('sign-in outcomes, said plainly', () => {
     expect(SW_COPY.xpAdded(10)).toBe('+10 game XP');
   });
 });
+
+describe('the title’s Link Discord', () => {
+  it('says what linking gives in one short line', () => {
+    expect(SW_COPY.titleWhy.length).toBeLessThanOrEqual(36);
+    expect(SW_COPY.titleWhy).toMatch(/Discord/);
+    expect(SW_COPY.titleWhy).toMatch(/cloak/);
+  });
+  it('linked, names the account, or says Discord when the name is not known yet', () => {
+    expect(SW_COPY.titleLinked('Tinker')).toBe('Linked as Tinker');
+    expect(SW_COPY.titleLinked(null)).toBe('Discord linked');
+  });
+});

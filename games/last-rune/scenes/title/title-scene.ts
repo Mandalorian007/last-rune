@@ -1,6 +1,6 @@
 /**
  * Title: the Last Rune on its plinth (view), the name in gold (DOM), and
- * Play / Continue + New game / Settings. On the very first visit something
+ * Play / Continue + New game / Settings, and Link Discord when a Stormwatch hub is set. On the very first visit something
  * knocks inside the gem and FUSE notices (beat `title-knock`).
  *
  * While nobody presses anything FUSE potters about (the view) and says something now and then
@@ -213,6 +213,15 @@ export class TitleScene implements GameScene {
         order: 1,
         id: 'lr-title-menu',
       },
+      // Stormwatch (D-055): Link Discord, or "Linked as X", along the top in landscape (the
+      // menu's lane is full on the short phone); upright the top row is too narrow beside Full
+      // screen, so it joins the menu in its lane (chrome-styles: two to a row).
+      {
+        el: q('.lr-title-sw'),
+        place: { 'phone-portrait': 'cardLane' as const, default: 'top' as const },
+        order: 2,
+        id: 'lr-title-sw',
+      },
     ];
     this.unplace = placeWidgets(
       this.ctx.ui,
@@ -279,6 +288,11 @@ export class TitleScene implements GameScene {
         },
         'settings',
       ),
+      // Stormwatch (D-055): a top-level Link Discord under the menu (null while no hub is set).
+      ctx.stormwatch.titleEntry(() => {
+        ctx.sfx('ui.click');
+        ctx.openSettings('discord');
+      }),
     );
     return h(
       'div',

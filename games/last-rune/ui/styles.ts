@@ -121,6 +121,27 @@ const CSS = /* css */ `
 .tc-overlay .lr-stone-button:hover { border-color: var(--lr-gold); color: #fff6dd; }
 .tc-overlay .lr-stone-button:focus-visible { outline: var(--tc-focus-ring) solid var(--tc-color-focus); outline-offset: 4px; }
 
+/* Stormwatch (D-055) on the title: Link Discord under the menu, set apart from it, in Discord's
+   blue so it reads as its own thing; one line under the name says what linking gives. Linked, a
+   compact "✓ Linked as X" in the same place opens Settings → Discord. */
+.tc-overlay .lr-title-sw { margin-top: 10px; display: flex; justify-content: center; }
+.tc-overlay .lr-title-sw-link {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 300px; padding: 6px 24px;
+  background: linear-gradient(180deg, #4f57b8 0%, #2e3270 100%); border-color: rgb(160 170 255 / 0.7);
+}
+.tc-overlay .lr-title-sw-link:hover { border-color: #c9cfff; }
+.tc-overlay .lr-title-sw-name { line-height: 1.1; }
+.tc-overlay .lr-title-sw-why {
+  font-family: var(--tc-font-body); font-size: 20px; letter-spacing: 0; line-height: 1.15;
+  color: #d6dbff;
+}
+.tc-overlay .lr-title-sw-linked {
+  display: inline-flex; align-items: center; gap: 12px;
+  min-width: 0; min-height: 52px; padding: 0 24px; font-size: 24px; letter-spacing: 1px;
+}
+.tc-overlay .lr-title-sw-tick { color: #9be3a8; }
+
 /* ── HUD ───────────────────────────────────────────────────────────────── */
 /* Top-left corner is the one patch of wall the hall layout leaves clear. */
 .tc-overlay .lr-hud { position: absolute; left: 28px; top: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: auto; }

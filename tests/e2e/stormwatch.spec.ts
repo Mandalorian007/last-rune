@@ -728,6 +728,133 @@ for (const d of DEVICES) {
   });
 }
 
+// Link Discord, top level (feat/discord-top-level): the title's first screen offers it as a real
+// button with one line on what it gives; linked, a compact "Linked as X" opens Settings → Discord.
+// The worst case on every screen: a returning player (Continue, New game, Settings), at the
+// largest text size where noted.
+const TITLE_SCREENS = [
+  { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false, scale: 100 },
+  { name: 'desktop-150', viewport: { width: 1280, height: 720 }, touch: false, scale: 150 },
+  { name: 'ipad-landscape', viewport: { width: 1180, height: 820 }, touch: true, scale: 100 },
+  { name: 'ipad-portrait', viewport: { width: 820, height: 1180 }, touch: true, scale: 150 },
+  { name: 'phone-landscape-360', viewport: { width: 780, height: 360 }, touch: true, scale: 150 },
+  { name: 'phone-landscape-320', viewport: { width: 568, height: 320 }, touch: true, scale: 100 },
+  {
+    name: 'phone-short',
+    viewport: { width: SHORT_PHONE.width, height: SHORT_PHONE.height },
+    touch: true,
+    scale: 100,
+  },
+  { name: 'phone-portrait', viewport: { width: 390, height: 844 }, touch: true, scale: 150 },
+  { name: 'phone-portrait-small', viewport: { width: 360, height: 640 }, touch: true, scale: 100 },
+] as const;
+
+/** Every title control on screen, none overlapping another, buttons a 44 px touch target. */
+const titleProblems = (page: Page, touch: boolean) =>
+  page.evaluate((touch) => {
+    const vw = innerWidth;
+    const vh = innerHeight;
+    const els = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.lr-title-menu button, .lr-title-sw button, .lr-fullscreen, .lr-release, .lr-title-links a, .lr-title-links button',
+      ),
+    ].filter((e) => e.getBoundingClientRect().width > 0 && !e.hidden);
+    const bad: string[] = [];
+    const boxes = els.map((e) => ({ e, r: e.getBoundingClientRect() }));
+    for (const { e, r } of boxes) {
+      if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+        bad.push(`outside: ${e.className}`);
+      if (touch && e.closest('.lr-title-sw') && r.height < 43.5)
+        bad.push(`small: ${e.className} ${r.height.toFixed(1)}`);
+    }
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!;
+        const c = boxes[j]!;
+        if (a.e.contains(c.e) || c.e.contains(a.e)) continue;
+        if (
+          a.r.left < c.r.right - 0.5 &&
+          c.r.left < a.r.right - 0.5 &&
+          a.r.top < c.r.bottom - 0.5 &&
+          c.r.top < a.r.bottom - 0.5
+        )
+          bad.push(`overlap: ${a.e.className} / ${c.e.className}`);
+      }
+    // Each line of the button whole: nothing cut off or squeezed out.
+    for (const t of document.querySelectorAll<HTMLElement>('.lr-title-sw button > span')) {
+      if (t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().height < 8)
+        bad.push(`cut: ${t.className || t.textContent}`);
+    }
+    const b = document.querySelector<HTMLElement>('.lr-title-sw button');
+    if (b && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
+      bad.push('the button is cut off');
+    return bad;
+  }, touch);
+
+for (const d of TITLE_SCREENS) {
+  test.describe(`title ${d.name}`, () => {
+    test.use({
+      viewport: d.viewport,
+      hasTouch: d.touch,
+      isMobile: d.name.startsWith('phone'),
+      deviceScaleFactor: 2,
+    });
+
+    test(`Link Discord is on the title, and Linked as X opens Settings → Discord (${d.viewport.width}×${d.viewport.height}, ${d.scale}% text)`, async ({
+      page,
+    }) => {
+      await boot(page, '');
+      await page.evaluate((scale) => {
+        const g = (window as G).__game;
+        g.save.update((s: G) => {
+          s.flags.hallIntro = true;
+          s.settings.textScale = scale;
+        });
+        g.save.flush();
+      }, d.scale);
+      await page.reload();
+      await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+      await waitFrames(page, 10);
+      const entry = page.locator('.lr-title-sw');
+      const link = entry.getByRole('button', { name: 'Link Discord' });
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await expect(link).toContainText('Run cards and a cloak in Discord');
+      await expect(
+        page.locator('.lr-title-menu').getByRole('button', { name: 'Continue' }),
+      ).toBeInViewport({
+        ratio: 1,
+      });
+      expect(await titleProblems(page, d.touch)).toEqual([]);
+      await page.screenshot({ path: `docs/design/screens/local/sw-title-${d.name}.png` });
+
+      // It is the same Link Discord as everywhere: the confirm, then Discord.
+      await link.click();
+      await expect(page.getByRole('button', { name: 'Go to Discord' })).toBeVisible();
+      await Promise.all([
+        page.waitForEvent('load'),
+        page.getByRole('button', { name: 'Go to Discord' }).click(),
+      ]);
+      await page.waitForFunction(() => (window as G).__game?.flow.state === 'title');
+      await page.evaluate(() => (window as G).__game.ui.toasts.clear());
+      await waitFrames(page, 6);
+
+      // Linked: a compact status in its place, which opens Settings on the Discord section.
+      const linked = entry.getByRole('button', { name: /Linked as Tinker/ });
+      await expect(linked).toBeInViewport({ ratio: 1 });
+      await expect(link).toHaveCount(0);
+      expect(await titleProblems(page, d.touch)).toEqual([]);
+      await page.screenshot({ path: `docs/design/screens/local/sw-title-${d.name}-linked.png` });
+      await linked.click();
+      const sec = page.locator('.lr-sw-settings');
+      await expect(sec.getByRole('button', { name: 'Unlink' })).toBeInViewport({ ratio: 1 });
+      await expect(sec).toContainText('Linked as Tinker.');
+      await page.screenshot({
+        path: `docs/design/screens/local/sw-title-${d.name}-settings.png`,
+      });
+    });
+  });
+}
+
 test('production build: the real client on the hub, never the fake, and no other off-origin request', async ({
   page,
 }) => {
@@ -745,8 +872,12 @@ test('production build: the real client on the hub, never the fake, and no other
   await page.locator('[data-action="settings"]').first().click();
   await expect(page.locator('.lr-settings')).toBeVisible();
   if (hub === null) {
-    await expect(page.locator('.lr-sw-settings, .lr-sw-link, .lr-end-sw')).toHaveCount(0);
+    await expect(
+      page.locator('.lr-sw-settings, .lr-sw-link, .lr-end-sw, .lr-title-sw'),
+    ).toHaveCount(0);
   } else {
+    // The title offers Link Discord at the top level (behind the open Settings).
+    await expect(page.locator('.lr-title-sw .lr-title-sw-link')).toHaveCount(1);
     // The real client: offers Link Discord, and isn't the fake's linked "Tinker".
     await expect(page.locator('.lr-sw-settings')).toBeVisible();
     await expect(page.locator('.lr-sw-settings')).not.toContainText('Tinker');

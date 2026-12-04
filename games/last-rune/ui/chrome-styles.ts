@@ -453,6 +453,35 @@ ${C} .tc-region[data-region="bottom"] .lr-title-menu .lr-gold-button { min-heigh
   }
 }
 
+/* Stormwatch on the title (D-055): Link Discord at the right end of the top row, the name over
+   its one line in a 44 px button (both lines still fit at 150% text); linked, a compact status. */
+${C} .lr-title-sw { margin: 0 0 0 auto; }
+${C} .lr-title-sw-link {
+  min-width: 0; min-height: var(--tc-tap-min); padding: 1px 12px; gap: 1px; border-width: 1px;
+  font-size: 14px; letter-spacing: 0.5px;
+}
+${C} .lr-title-sw-name { line-height: 1.05; }
+${C} .lr-title-sw-why { font-size: 11px; letter-spacing: 0; line-height: 1.05; }
+${C} .lr-title-sw-linked { min-height: var(--tc-tap-min); padding: 0 12px; gap: 6px; font-size: 13px; letter-spacing: 0.5px; }
+/* Upright the top row is too narrow for it beside Full screen, so it joins the menu in its lane,
+   two to a row: Continue beside it, New game and Settings below (98 px: a returning player's
+   three stacked, 152 px, overflowed the lane anyway). A new player: Play across, then Settings
+   beside it. */
+${CP} .tc-region[data-region="cardLane"]:has(.lr-title-sw) {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: center;
+}
+${CP} .tc-region[data-region="cardLane"]:has(.lr-title-sw) .lr-title-menu { display: contents; }
+${CP} .tc-region[data-region="cardLane"]:has(.lr-title-sw) .lr-title-menu > * { min-width: 0; margin: 0; }
+${CP} .tc-region[data-region="cardLane"] .lr-title-menu:has(> :nth-child(3)) > .lr-gold-button { grid-column: 1; grid-row: 1; }
+${CP} .tc-region[data-region="cardLane"]:has(.lr-title-menu > :nth-child(3)) .lr-title-sw { grid-column: 2; grid-row: 1; }
+${CP} .tc-region[data-region="cardLane"] .lr-title-menu:not(:has(> :nth-child(3))) > .lr-gold-button { grid-column: 1 / -1; }
+${CP} .tc-region[data-region="cardLane"] .lr-title-sw { margin: 0; display: flex; }
+${CP} .tc-region[data-region="cardLane"] .lr-title-sw > button { flex: 1 1 auto; min-width: 0; }
+${CP} .tc-region[data-region="cardLane"] .lr-title-sw-why { white-space: normal; text-align: center; }
+/* The links fit the width at 150% text. */
+${CP} .lr-title-links .tc-link-row { gap: 4px; }
+${CP} .lr-title-links :is(.lr-title-coffee, .tc-link-copy) { padding: 0 4px; }
+
 /* ── FUSE's caption, docked in its lane: his name leads the line. ─────────── */
 ${C} .tc-caption[data-docked] { box-sizing: border-box; }
 /* Title, landscape (chrome-polish-3): the lane runs right of the storm cell (design x ≤ 740 of

@@ -214,3 +214,20 @@ Main brought 44 px touch targets (`fix/touch-targets`) and the launch runbook do
 - Tests: `crash-guard.test.ts` (unit); `tests/e2e/load-errors.spec.ts` (WebKit, iPad viewport, preview build: hub abort/CORS/500 × guest/linked, and injected content-script noise, each across a reload). The noise case fails without the guard. `hardening.spec.ts`'s uncaught-error test now throws inside the game's own frame (the loop's clock), because a throw from a test's own timer is no longer the game's.
 
 **Upstream issue (thunderclap-engine, crash screen):** `isOwnRejection` / `isOwnError` should be an allowlist, not a blocklist. Count an error only when its stack or file runs through the page's own script URLs. Never count a reason with no stack, a non-object reason, or frames like `user-script:`, `web-inspector://` or `safari-web-extension://`. Treat network `TypeError`s (`Load failed`, `Failed to fetch`) as benign, like `AbortError`. Repro: in WebKit, `Promise.reject(new TypeError('Load failed'))` from an init script, or an unhandled failing `fetch`, shows "Something went wrong". Also log what it caught: the card shows no detail and logs nothing, so a device report can't be diagnosed. Once that ships, `crash-guard.ts` can go and `main.ts` can return to `installCrashScreen({ root, title, flush })`.
+
+### Link Discord on the title (feat/discord-top-level, 2026-12-03)
+
+The user asked for Link Discord to be a top-level, prominent feature. Settings → Discord stays as it was.
+
+- **Title entry** (`StormwatchUi.titleEntry`, only when `client.enabled`):
+  - Signed out: a blue Link Discord button with one line on what linking gives ("Run cards and a cloak in Discord", `SW_COPY.titleWhy`). It runs the existing link flow.
+  - Linked: a compact "✓ Linked as X" (`SW_COPY.titleLinked`). It opens Settings on the Discord section, where Unlink lives. The session has no avatar, so none is shown.
+- **Where it sits:**
+  - Desktop and tablets: under the menu.
+  - Phones in landscape: the right end of the top row.
+  - Phones upright: in the menu's lane, two to a row (Continue beside it, New game and Settings below). The top row is too narrow beside Full screen.
+- **Settings:** `openSettings('discord')` scrolls desktop Settings to the section, and opens phones on its last page.
+- **Fixed on the way:**
+  - Upright phones cut off a returning player's Continue: the three stacked buttons (152 px) didn't fit the lane (122 to 135 px).
+  - At 150% text, the Ko-fi links ran 15 px past a 390 px-wide phone.
+- **e2e:** a new title matrix in `stormwatch.spec.ts` for a returning player, covering desktop 720p at 100% and 150%, iPad landscape and portrait, phone landscape at 360 and 320 px tall, the short phone, and phone portrait at 390×844 (150%) and 360×640. Each case checks that every control is on screen with no overlaps, 44 px touch targets and no clipped lines, then links and opens Settings → Discord. Screenshots: `docs/design/screens/local/sw-title-*.png`.
