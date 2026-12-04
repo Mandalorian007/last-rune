@@ -38,5 +38,12 @@ export function createStormwatchClient(host?: Host): StormwatchClient {
     });
   }
   if (STORMWATCH_HUB_URL === null) return noopClient;
-  return createRealClient({ hubUrl: STORMWATCH_HUB_URL, ...(host ? { host } : {}) });
+  // Stormwatch is never the game's problem (D-055 rule 2): if the client can't even be built
+  // (storage or crypto refused), the game plays on without it.
+  try {
+    return createRealClient({ hubUrl: STORMWATCH_HUB_URL, ...(host ? { host } : {}) });
+  } catch (e) {
+    console.warn('[stormwatch] off for this page:', e);
+    return noopClient;
+  }
 }

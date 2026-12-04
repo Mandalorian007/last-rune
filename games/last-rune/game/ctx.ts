@@ -548,5 +548,6 @@ export function startGame(ctx: GameCtx): void {
   ctx.loop.start();
   ctx.surface.canvas.focus();
   // A Discord sign-in that just came back (`#sw_session` / `#sw_error`); a no-op without a hub.
-  void ctx.stormwatch.boot();
+  // Background work: a failure is logged, never shown (D-055 rule 2).
+  ctx.stormwatch.boot().catch((e) => console.warn('[stormwatch] boot:', e));
 }

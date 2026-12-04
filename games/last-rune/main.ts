@@ -3,6 +3,7 @@
 // adds its nouns and boots into the title. Dev routes: `?demo=audio|render|art|props`, `?nogpu`.
 import { type CrashScreen, createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import { bootHost } from './boot-host';
+import { watchGameErrors } from './crash-guard';
 import {
   createGameCtx,
   engineOptions,
@@ -38,11 +39,21 @@ let crash: CrashScreen | undefined;
 async function main(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) throw new Error('#app missing');
-  // Uncaught errors from here on get the engine's calm "Something went wrong" card. Installed
-  // before `createGame` (not `createGame({ crash })`) so a throw in the host pick, the demo routes
-  // or the game's own ctx setup is a boot failure too (Reload only). It flushes the save first.
+  // The engine's calm "Something went wrong" card. Installed before `createGame` (not
+  // `createGame({ crash })`) so a throw in the host pick, the demo routes or the game's own ctx
+  // setup is a boot failure too (Reload only). It flushes the save first. The engine's card does
+  // not watch the window itself (its filter takes WebKit's stackless network rejections and
+  // browser-injected scripts for the game's own): crash-guard.ts picks what reaches it.
   let flush: () => boolean = () => false;
-  crash = installCrashScreen({ root, title: TITLE, flush: () => flush() });
+  crash = installCrashScreen({
+    root,
+    title: TITLE,
+    flush: () => flush(),
+    reload: () => location.reload(),
+    win: { location, addEventListener() {}, removeEventListener() {} } as unknown as Window,
+  });
+  const card = crash;
+  watchGameErrors((err) => card.report(err));
   const qs = new URLSearchParams(location.search);
   if (import.meta.env.DEV && qs.has('demo')) {
     const { startDemo } = await import('./scenes/_demo/routes');

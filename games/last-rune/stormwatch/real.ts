@@ -226,7 +226,11 @@ export function createRealClient(opts: RealClientOptions): RealClient {
     enabled: true,
     events,
     emit(type, payload) {
-      events.emit(type, payload);
+      try {
+        events.emit(type, payload);
+      } catch {
+        // A run fact that can't be queued is lost quietly; the game goes on (D-055 rule 2).
+      }
     },
     signInMethod: () => sw.signInMethod(),
     signIn() {

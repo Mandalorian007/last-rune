@@ -223,10 +223,19 @@ test('an uncaught error shows a calm card; Keep playing goes on with the save in
   const problems = trackProblems(page);
   await toTitle(page);
   await toHall(page);
+  // A fault inside the game's own frame (its loop reads the clock): the stack runs through the
+  // game's scripts, so it is the game breaking. A throw from a script that isn't the game's
+  // (an injected one, this test's own timer) only logs (crash-guard.ts, load-errors.spec.ts).
   await page.evaluate(() => {
-    setTimeout(() => {
-      throw new Error('test fault');
-    }, 0);
+    const real = performance.now.bind(performance);
+    let once = true;
+    performance.now = () => {
+      if (once) {
+        once = false;
+        throw new Error('test fault');
+      }
+      return real();
+    };
   });
   const card = page.locator('.engine-msg');
   await expect(card).toContainText('Something went wrong');
