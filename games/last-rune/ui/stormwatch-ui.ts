@@ -42,6 +42,12 @@ export interface StormwatchUi {
   endCard(): HTMLElement | null;
   /** Settings' Discord section (null when disabled). Updates itself. */
   settingsSection(): HTMLElement | null;
+  /**
+   * The title's top-level entry (null when disabled). Signed out: a Link Discord button with one
+   * line on what linking gives. Linked: a compact "Linked as X" that calls `openSettings` (the
+   * Discord section, where Unlink is). Updates itself.
+   */
+  titleEntry(openSettings: () => void): HTMLElement | null;
 }
 
 /**
@@ -406,6 +412,45 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
             w ?? SW_COPY.endPitch,
           ),
           linkButton('lr-end-sw-link'),
+        ];
+      });
+    },
+    titleEntry(openSettings) {
+      if (!client.enabled) return null;
+      const root = h('div', { class: 'lr-title-sw' });
+      return live(root, () => {
+        const s = client.session();
+        root.toggleAttribute('data-linked', !!s);
+        if (s) {
+          return [
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'lr-stone-button lr-title-sw-linked',
+                dataset: { action: 'discord' },
+                'aria-label': `${SW_COPY.titleLinked(s.name)}. Discord settings`,
+                on: { click: () => openSettings() },
+              },
+              h('span', { class: 'lr-title-sw-tick', 'aria-hidden': 'true' }, '✓'),
+              h('span', null, SW_COPY.titleLinked(s.name)),
+            ),
+          ];
+        }
+        return [
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'lr-stone-button lr-sw-link lr-title-sw-link',
+              dataset: { action: 'link-discord' },
+              'aria-label': SW_COPY.link,
+              'aria-description': SW_COPY.titleWhy,
+              on: { click: () => link() },
+            },
+            h('span', { class: 'lr-title-sw-name' }, SW_COPY.link),
+            h('span', { class: 'lr-title-sw-why' }, SW_COPY.titleWhy),
+          ),
         ];
       });
     },

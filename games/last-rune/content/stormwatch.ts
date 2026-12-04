@@ -10,6 +10,13 @@ export const SW_COPY = {
   /** Settings, signed out. */
   pitch:
     'Link Discord to collect rewards in your Stormwatch wardrobe: outfits for your profile in the ThunderClap Discord.',
+  /**
+   * The title's Link Discord button, signed out: what linking gives, in one short line under the
+   * name (the finish posts a card in the ThunderClap Discord and the hub gives the cloak).
+   */
+  titleWhy: 'Run cards and a cloak in Discord',
+  /** The title, linked: a compact status that opens Settings → Discord. */
+  titleLinked: (name: string | null) => (name ? `Linked as ${name}` : 'Discord linked'),
   /** End card, signed out, nothing known to be waiting. */
   endPitch: 'Rewards go to your Stormwatch wardrobe.',
   /** `name` is null when the hub hasn't told us the Discord name yet. */

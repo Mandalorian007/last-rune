@@ -344,8 +344,9 @@ ${P} .lr-end-sw .lr-end-sw-link {
 }
 /* Landscape phones (SE 320 to Android 360, and the 852×270 browser with its bars): no room for
    another row under Ko-fi. The line takes the closing line's place, as one row of text with an
-   inline Link Discord (the 44 px finger target still comes from the phone hit-area rule). */
-@media (max-height: 400px) {
+   inline Link Discord (the 44 px finger target still comes from the phone hit-area rule). From
+   375 px tall (the 844×390 iPhone) the row under Ko-fi fits, with the 40 px button. */
+@media (max-height: 374px) {
   ${P} .lr-end-card:has(.lr-end-sw) .lr-end-footer { display: none; }
   ${P} .lr-end-card .lr-end-sw {
     justify-self: center; justify-content: center; min-height: 0; padding: 0; background: none; border: 0;

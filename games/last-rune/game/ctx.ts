@@ -159,7 +159,8 @@ export interface GameCtx extends LastRuneEngine {
   tier(): number;
   /** Crossfade music to a scene's mood at the current story tier. */
   setMood(scene: SceneName | MoodId): void;
-  openSettings(): void;
+  /** `section` `discord`: open on the Discord section (its tab on a phone). */
+  openSettings(section?: 'discord'): void;
 }
 
 /** What Last Rune asks of `createGame` (main.ts). */
@@ -389,8 +390,9 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
     storage: host.storage.open(),
   });
 
-  const doOpenSettings = () =>
+  const doOpenSettings = (section?: 'discord') =>
     openSettings({
+      ...(section ? { section } : {}),
       ui,
       audio,
       save,
