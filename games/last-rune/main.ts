@@ -43,7 +43,8 @@ async function main(): Promise<void> {
   // `createGame({ crash })`) so a throw in the host pick, the demo routes or the game's own ctx
   // setup is a boot failure too (Reload only). It flushes the save first. The engine's card does
   // not watch the window itself (its filter takes WebKit's stackless network rejections and
-  // browser-injected scripts for the game's own): crash-guard.ts picks what reaches it.
+  // browser-injected scripts for the game's own): crash-guard.ts picks what reaches it, and only
+  // once the game's own errors keep coming (error-gate.ts); a single one is logged.
   let flush: () => boolean = () => false;
   crash = installCrashScreen({
     root,

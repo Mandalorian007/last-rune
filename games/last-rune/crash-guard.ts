@@ -11,7 +11,12 @@
  * `error` event, whose file) runs through the game's own scripts, and never for network, abort
  * or Stormwatch failures, which degrade quietly (D-055 rule 2). Everything else is logged with
  * `console.warn` and the game plays on. A boot throw is still reported directly by main.ts.
+ *
+ * Even the game's own errors show the card only when they keep coming (error-gate.ts): a single
+ * one is logged and the game plays on. Bug 2026-12-04: the card still showed on every iPad Brave
+ * load after the filter above, for an error the game recovered from (Keep playing played fine).
  */
+import { createErrorGate, type ErrorGate } from './error-gate';
 
 /** Errors that are never the game breaking: aborted or refused requests, the network, the hub. */
 const BENIGN_NAMES = new Set([
@@ -73,22 +78,32 @@ export function isGameError(
 }
 
 /**
- * Watch `win` for uncaught errors and unhandled rejections, and pass the game's own to `report`
- * (the engine crash card). The rest is logged once each and otherwise ignored.
+ * Watch `win` for uncaught errors and unhandled rejections. The game's own go to `report` (the
+ * engine crash card) once `gate` says they keep coming; each one is logged either way. The rest
+ * is logged and otherwise ignored.
  */
 export function watchGameErrors(
   report: (err: unknown) => void,
   win: Pick<Window, 'addEventListener' | 'location'> = window,
+  gate: ErrorGate = createErrorGate(),
 ): void {
   const base = scriptBase(win.location.href);
   const ignore = (kind: string, what: unknown) =>
     console.warn(`[crash] ignored ${kind} (not the game breaking):`, what);
+  const ours = (kind: string, what: unknown) => {
+    const fatal = gate.hit();
+    console.warn(
+      `[crash] game ${kind} (${gate.recent}/${gate.threshold}${fatal ? ', showing the card' : ', playing on'}):`,
+      what,
+    );
+    if (fatal) report(what);
+  };
   win.addEventListener('error', (ev: ErrorEvent) => {
-    if (isGameError(ev, base)) report(ev.error ?? ev.message);
+    if (isGameError(ev, base)) ours('error', ev.error ?? ev.message);
     else ignore('error', ev.error ?? ev.message);
   });
   win.addEventListener('unhandledrejection', (ev: PromiseRejectionEvent) => {
-    if (isGameRejection(ev.reason, base)) report(ev.reason);
+    if (isGameRejection(ev.reason, base)) ours('rejection', ev.reason);
     else ignore('rejection', ev.reason);
   });
 }

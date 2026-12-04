@@ -223,15 +223,16 @@ test('an uncaught error shows a calm card; Keep playing goes on with the save in
   const problems = trackProblems(page);
   await toTitle(page);
   await toHall(page);
-  // A fault inside the game's own frame (its loop reads the clock): the stack runs through the
-  // game's scripts, so it is the game breaking. A throw from a script that isn't the game's
-  // (an injected one, this test's own timer) only logs (crash-guard.ts, load-errors.spec.ts).
+  // A fault inside the game's own frame (its loop reads the clock) that keeps coming: the stack
+  // runs through the game's scripts, so it is the game breaking. A single one only logs
+  // (error-gate.ts), and so does a throw from a script that isn't the game's (an injected one,
+  // this test's own timer) (crash-guard.ts, load-errors.spec.ts).
   await page.evaluate(() => {
     const real = performance.now.bind(performance);
-    let once = true;
+    let left = 3;
     performance.now = () => {
-      if (once) {
-        once = false;
+      if (left > 0) {
+        left--;
         throw new Error('test fault');
       }
       return real();
@@ -247,7 +248,11 @@ test('an uncaught error shows a calm card; Keep playing goes on with the save in
   await pressKey(page, 'ArrowRight');
   await pressKey(page, 'Enter');
   await expect(page.locator('.lr-altar')).toBeVisible({ timeout: 10_000 });
-  expect(problems).toEqual(['pageerror: test fault']);
+  expect(problems).toEqual([
+    'pageerror: test fault',
+    'pageerror: test fault',
+    'pageerror: test fault',
+  ]);
 });
 
 const STORAGE_FAULTS: [string, () => void][] = [
