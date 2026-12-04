@@ -226,12 +226,14 @@ test('an uncaught error shows a calm card; Keep playing goes on with the save in
   // A fault inside the game's own frame (its loop reads the clock) that keeps coming: the stack
   // runs through the game's scripts, so it is the game breaking. A single one only logs
   // (error-gate.ts), and so does a throw from a script that isn't the game's (an injected one,
-  // this test's own timer) (crash-guard.ts, load-errors.spec.ts).
+  // this test's own timer) (the engine filter, stormwatch/fatal.ts, load-errors.spec.ts).
   await page.evaluate(() => {
     const real = performance.now.bind(performance);
     let left = 3;
     performance.now = () => {
-      if (left > 0) {
+      // Only the game's own calls throw: Playwright's trace snapshots read the clock too, and
+      // must not use up the three faults.
+      if (left > 0 && /\/assets\//.test(new Error().stack ?? '')) {
         left--;
         throw new Error('test fault');
       }

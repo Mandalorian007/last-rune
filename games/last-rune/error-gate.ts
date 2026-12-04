@@ -11,8 +11,8 @@
  * them within `windowMs` (a frame that throws every frame, a tap that fails each time it's
  * tried). A throw during boot is still fatal at once (main.ts reports it directly).
  *
- * Pure (a clock goes in): crash-guard.ts uses it on engine 2.2.0, and the engine's
- * `crash: { isFatal }` hook (2.2.1) can call `gate.hit()` the same way.
+ * Pure (a clock goes in): stormwatch/fatal.ts calls `gate.hit()` from the engine's
+ * `crash: { isFatal }` hook (engine 2.2.1).
  */
 export interface ErrorGateOptions {
   /** How many of the game's own errors, within `windowMs`, show the card. Default 3. */

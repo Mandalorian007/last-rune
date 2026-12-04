@@ -1,9 +1,8 @@
 // Entry point: the engine's createGame mounts the letterboxed canvas, brings up WebGPU and
 // wires the noun-free systems (fatal screens for no WebGPU or a lost device included); the game
 // adds its nouns and boots into the title. Dev routes: `?demo=audio|render|art|props`, `?nogpu`.
-import { type CrashScreen, createGame, installCrashScreen } from '@thunderclap-engine/engine';
+import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import { bootHost } from './boot-host';
-import { watchGameErrors } from './crash-guard';
 import {
   createGameCtx,
   engineOptions,
@@ -18,6 +17,7 @@ import { EndingScene } from './scenes/ending/ending-scene';
 import { HallScene } from './scenes/hall/hall-scene';
 import { JournalScene } from './scenes/journal/journal-scene';
 import { TitleScene } from './scenes/title/title-scene';
+import { isFatal } from './stormwatch/fatal';
 
 const TITLE = 'The Last Rune';
 
@@ -34,27 +34,7 @@ const SCENES: SceneFactories = {
   ending: (moment) => new EndingScene(moment),
 };
 
-let crash: CrashScreen | undefined;
-
-async function main(): Promise<void> {
-  const root = document.getElementById('app');
-  if (!root) throw new Error('#app missing');
-  // The engine's calm "Something went wrong" card. Installed before `createGame` (not
-  // `createGame({ crash })`) so a throw in the host pick, the demo routes or the game's own ctx
-  // setup is a boot failure too (Reload only). It flushes the save first. The engine's card does
-  // not watch the window itself (its filter takes WebKit's stackless network rejections and
-  // browser-injected scripts for the game's own): crash-guard.ts picks what reaches it, and only
-  // once the game's own errors keep coming (error-gate.ts); a single one is logged.
-  let flush: () => boolean = () => false;
-  crash = installCrashScreen({
-    root,
-    title: TITLE,
-    flush: () => flush(),
-    reload: () => location.reload(),
-    win: { location, addEventListener() {}, removeEventListener() {} } as unknown as Window,
-  });
-  const card = crash;
-  watchGameErrors((err) => card.report(err));
+async function main(root: HTMLElement): Promise<void> {
   const qs = new URLSearchParams(location.search);
   if (import.meta.env.DEV && qs.has('demo')) {
     const { startDemo } = await import('./scenes/_demo/routes');
@@ -67,10 +47,14 @@ async function main(): Promise<void> {
   const engine: LastRuneEngine | null = await createGame({
     ...engineOptions(root, { title: TITLE, forceUnsupported }),
     host,
+    // The engine's calm "Something went wrong" card: Reload only for a throw while createGame
+    // boots, Reload and Keep playing after. It flushes the game's save first. The engine counts
+    // only errors from the page's own scripts (never network noise or injected scripts, the iPad
+    // Brave fix); `isFatal` adds that Stormwatch failures never count (stormwatch/fatal.ts).
+    crash: { isFatal },
   });
   if (!engine) return;
   const ctx = createGameCtx(engine, SCENES);
-  flush = () => ctx.save.flush();
   startGame(ctx);
   // e2e handle in every build (tests/e2e/fixtures.ts): the overlay's current layout overflows.
   // The engine only warns about them in dev, so the guard asks instead of reading the console.
@@ -82,7 +66,14 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
+const root = document.getElementById('app');
+if (!root) throw new Error('#app missing');
+main(root).catch((err) => {
   console.error('[boot] failed', err);
-  crash?.report(err, { fatal: true });
+  // A throw inside createGame already shows the engine's card. One before it (the host pick, a
+  // demo route) or right after (the game's ctx) gets the same card here, Reload only.
+  if (root.querySelector('.engine-msg')) return;
+  const card = installCrashScreen({ root, title: TITLE, reload: () => location.reload() });
+  card.report(err, { fatal: true });
+  card.dispose();
 });

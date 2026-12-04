@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@thunderclap-engine/engine':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: ^2.2.1
+        version: 2.2.1
       '@thunderclap-engine/host-electron':
         specifier: ^0.4.0
-        version: 0.4.0(@thunderclap-engine/engine@2.2.0)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+        version: 0.4.0(@thunderclap-engine/engine@2.2.1)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.0
@@ -475,8 +475,8 @@ packages:
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
     engines: {node: '>=10'}
 
-  '@thunderclap-engine/engine@2.2.0':
-    resolution: {integrity: sha512-aCOTNa2Ug51IBtlagIz1oWWUNbDERZpjCeO5WhC516Cc9ckDnum7ALbs0959nom4McatnkFtQfOq+PrDcfxPhg==}
+  '@thunderclap-engine/engine@2.2.1':
+    resolution: {integrity: sha512-/pR/advJCJkc1tNxSJk3PkzpbQBk1kDFXRalnMlz9uV2mKB7XB1xNWxe49nu2x/Ie6f9sESxGTBV8ZrCTdr3aQ==}
     engines: {node: '>=22'}
 
   '@thunderclap-engine/host-electron@0.4.0':
@@ -2195,11 +2195,11 @@ snapshots:
     dependencies:
       defer-to-connect: 2.0.1
 
-  '@thunderclap-engine/engine@2.2.0': {}
+  '@thunderclap-engine/engine@2.2.1': {}
 
-  '@thunderclap-engine/host-electron@0.4.0(@thunderclap-engine/engine@2.2.0)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
+  '@thunderclap-engine/host-electron@0.4.0(@thunderclap-engine/engine@2.2.1)(electron-builder@26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0)))(electron@45.2.2)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
     dependencies:
-      '@thunderclap-engine/engine': 2.2.0
+      '@thunderclap-engine/engine': 2.2.1
     optionalDependencies:
       electron: 45.2.2
       electron-builder: 26.18.0(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0))
