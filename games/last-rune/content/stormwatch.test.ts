@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeAchievements } from '../stormwatch/fake';
-import { rewardsLine } from './stormwatch';
+import { rewardsLine, SW_COPY } from './stormwatch';
 
 const CLOAK = 'Cloak of the Last Rune';
 const JOURNAL = 'Journal of the Last Rune';
@@ -64,5 +64,40 @@ describe('the fake hub mirrors the hub achievements (dev only)', () => {
   it('a seeded finish with no strikes earns none (the plausibility floor)', () => {
     expect(fakeAchievements({ ...run, attempts: 0 })).toEqual([]);
     expect(fakeAchievements({ ...run, duration_ms: 1000, play_seconds: 1 })).toEqual([]);
+  });
+});
+
+describe('sign-in outcomes, said plainly', () => {
+  it('a cancel says nothing changed', () => {
+    for (const code of ['access_denied', 'cancelled']) {
+      expect(SW_COPY.error(code)).toBe('Discord sign-in was cancelled. Nothing changed.');
+    }
+  });
+  it('a session for another device is refused without blame or jargon', () => {
+    const line = SW_COPY.error('wrong_player');
+    expect(line).toContain('wasn’t started on this device');
+    expect(line).toContain('Nothing changed.');
+    expect(line).not.toMatch(/player|session|_/);
+  });
+  it('a timed-out browser sign-in and anything unknown point back to Settings', () => {
+    expect(SW_COPY.error('expired')).toContain('took too long');
+    expect(SW_COPY.error('state_expired')).toBe(SW_COPY.error('expired'));
+    expect(SW_COPY.error('unreachable')).toBe(
+      'Couldn’t link Discord just now. You can try again from Settings.',
+    );
+    expect(SW_COPY.error('internal_error')).toBe(SW_COPY.error('unreachable'));
+  });
+  it('no code ever reaches the player as-is', () => {
+    for (const code of ['wrong_player', 'stale_session', 'bad_state', 'already_linked', 'x_y']) {
+      expect(SW_COPY.error(code)).not.toContain(code);
+    }
+  });
+  it('a link that ended (stale session) says so once, plainly', () => {
+    expect(SW_COPY.endedToast).toBe(
+      'Discord is no longer linked here. You can link it again from Settings.',
+    );
+  });
+  it('XP, if it is ever said, is the game’s XP', () => {
+    expect(SW_COPY.xpAdded(10)).toBe('+10 game XP');
   });
 });

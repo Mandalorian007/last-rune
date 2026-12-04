@@ -10,7 +10,7 @@
 import type { StorageLike } from '@thunderclap-engine/engine/save';
 import { button, h, type Overlay, type ToastHandle } from '@thunderclap-engine/engine/ui';
 import { rewardsLine, SW_COPY } from '../content/stormwatch';
-import type { Grant, StormwatchClient } from '../stormwatch';
+import type { BrowserSignIn, Grant, SignInResult, StormwatchClient } from '../stormwatch';
 
 export interface StormwatchUiDeps {
   readonly client: StormwatchClient;
@@ -33,7 +33,10 @@ export interface StormwatchUi {
   readonly enabled: boolean;
   /** On boot: finish a sign-in that just came back, then say if a reward is waiting. */
   boot(): Promise<void>;
-  /** "Link Discord": a short confirm, then the sign-in redirect. */
+  /**
+   * "Link Discord": a short confirm, then the sign-in: the redirect on the web, or on desktop
+   * Discord in the system browser with a "finish signing in in your browser" panel (Cancel).
+   */
   link(): void;
   /** The end card's Stormwatch line (null when disabled). Updates itself. */
   endCard(): HTMLElement | null;
@@ -120,7 +123,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
 
   /** The linked toast while it is up, so a claim that follows can join it (one toast, not two). */
-  let linkedToast: { name: string; handle: ToastHandle | null; claimed: Grant[] } | null = null;
+  let linkedToast: { name: string | null; handle: ToastHandle | null; claimed: Grant[] } | null =
+    null;
 
   /** "Discord linked as X." plus what the link claimed, as one toast. */
   const showLinked = () => {
@@ -160,7 +164,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
   };
 
-  client.onGrants((all) => {
+  client.onGrants((all, mode) => {
     const grants = shown(all);
     if (grants.length === 0) return;
     received.push(...grants);
@@ -175,7 +179,8 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     } else if (claimed.length && linkedToast?.handle?.element.isConnected) {
       linkedToast.claimed.push(...claimed);
       showLinked();
-    } else if (claimed.length > TOAST_EACH_MAX) {
+    } else if (claimed.length > TOAST_EACH_MAX || (mode === 'catchup' && claimed.length > 1)) {
+      // A backlog (time offline, another tab) is one line, not a stack of toasts.
       toast(rewardsLine(summarise(claimed), false) ?? '', 'success', 8000);
     } else {
       for (const g of claimed) toast(rewardText(g), 'success', 7000);
@@ -184,12 +189,14 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
   });
 
   function link(): void {
+    const browser = client.signInMethod() === 'browser';
     const go = button(
-      SW_COPY.confirmGo,
+      browser ? SW_COPY.confirmGoBrowser : SW_COPY.confirmGo,
       () => {
         handle.close('programmatic');
         deps.flush();
-        client.signIn();
+        if (browser) linkInBrowser();
+        else client.signIn();
       },
       { variant: 'primary', className: 'lr-sw-go' },
     );
@@ -197,7 +204,7 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     const content = h(
       'div',
       { class: 'lr-confirm lr-sw-confirm' },
-      h('p', null, SW_COPY.confirmBody),
+      h('p', null, browser ? SW_COPY.confirmBodyBrowser : SW_COPY.confirmBody),
       h('div', { class: 'lr-row' }, no, go),
     );
     const handle = ui.stack.push({
@@ -209,19 +216,132 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
     });
   }
 
+  /** What a finished sign-in says: the linked toast (with what it claimed), or why not. */
+  function announce(r: SignInResult, quietCancel = false): void {
+    if (r.status === 'linked') {
+      waiting = [];
+      linkedToast = { name: r.session.name, handle: null, claimed: pendingLinkClaims.splice(0) };
+      showLinked();
+    } else if (r.status === 'ended') {
+      toast(SW_COPY.endedToast, 'info', 8000);
+    } else if (r.status === 'error' && !(quietCancel && r.code === 'cancelled')) {
+      toast(SW_COPY.error(r.code), 'warn', 9000);
+    }
+    refresh();
+  }
+
+  /**
+   * The browser sign-in's panel: "Opening your browser…", then "Finish signing in in your
+   * browser…" with Cancel until the hub says it is done. Closing it any way cancels the sign-in.
+   * `resumed`: a sign-in begun before the game was closed (no new browser window).
+   */
+  function waitPanel(resumed?: BrowserSignIn): {
+    readonly closed: () => boolean;
+    attach(b: BrowserSignIn): void;
+    fail(): void;
+  } {
+    let signIn: BrowserSignIn | null = null;
+    let closed = false;
+    let settled = false;
+    const title = h('p', { class: 'lr-sw-wait-title' }, SW_COPY.waitStarting);
+    const hint = h('p', { class: 'lr-sw-wait-hint' }, SW_COPY.waitHint);
+    hint.hidden = true;
+    const closeLine = h('p', { class: 'lr-sw-wait-close' }, SW_COPY.waitClose);
+    closeLine.hidden = true;
+    const cancel = button(SW_COPY.cancel, () => handle.close('programmatic'), {
+      className: 'lr-sw-wait-cancel',
+    });
+    const row = h('div', { class: 'lr-row' }, cancel);
+    const content = h(
+      'div',
+      { class: 'lr-confirm lr-sw-wait', role: 'status', 'aria-live': 'polite' },
+      h('div', { class: 'lr-sw-wait-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      title,
+      hint,
+      closeLine,
+      row,
+    );
+    const handle = ui.stack.push({
+      content,
+      title: SW_COPY.confirmTitle,
+      modal: true,
+      dismissible: true,
+      initialFocus: cancel,
+      onClose: () => {
+        closed = true;
+        if (!settled) signIn?.cancel();
+      },
+    });
+    const waitingNow = () => {
+      title.textContent = SW_COPY.waitTitle;
+      hint.textContent = SW_COPY.waitHint;
+      hint.hidden = false;
+      // A browser that can't close by itself: say how to get back once Discord is done.
+      closeLine.hidden = !signIn || signIn.closesBrowser;
+      content.dataset.state = 'waiting';
+    };
+    const attach = (b: BrowserSignIn) => {
+      signIn = b;
+      if (closed) {
+        b.cancel();
+        return;
+      }
+      void b.wait().then((r) => {
+        settled = true;
+        if (!closed) handle.close('programmatic');
+        announce(r, true);
+      });
+      if (resumed) return waitingNow();
+      if (b.open() === 'opened') return waitingNow();
+      // Blocked (a web page outside the tap): the player opens it from this panel.
+      title.textContent = SW_COPY.waitTitle;
+      hint.textContent = SW_COPY.waitBlocked;
+      hint.hidden = false;
+      content.dataset.state = 'blocked';
+      const open = button(
+        SW_COPY.waitOpen,
+        () => {
+          if (b.open() === 'opened') {
+            open.remove();
+            waitingNow();
+          }
+        },
+        { variant: 'primary', className: 'lr-sw-wait-open' },
+      );
+      row.append(open);
+      open.focus();
+    };
+    if (resumed) attach(resumed);
+    return {
+      closed: () => closed,
+      attach,
+      fail() {
+        settled = true;
+        if (!closed) handle.close('programmatic');
+      },
+    };
+  }
+
+  function linkInBrowser(): void {
+    const panel = waitPanel();
+    client.beginBrowserSignIn().then(
+      (b) => panel.attach(b),
+      () => {
+        // Cancelled before the hub answered: nothing to say. Otherwise the hub couldn't start it.
+        if (panel.closed()) return;
+        panel.fail();
+        toast(SW_COPY.error('unreachable'), 'warn', 9000);
+      },
+    );
+  }
+
   async function boot(): Promise<void> {
     if (!client.enabled) return;
     linking = true;
     const r = await client.completeSignIn().finally(() => {
       linking = false;
     });
-    if (r.status === 'linked') {
-      waiting = [];
-      linkedToast = { name: r.session.name, handle: null, claimed: pendingLinkClaims.splice(0) };
-      showLinked();
-    } else if (r.status === 'error') {
-      toast(SW_COPY.error(r.code), 'warn', 9000);
-    }
+    announce(r);
     // Claims that arrived during the sign-in with no link to join (rare) toast on their own.
     if (pendingLinkClaims.length) {
       for (const g of pendingLinkClaims.splice(0)) toast(rewardText(g), 'success', 7000);
@@ -234,6 +354,12 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
       }
     }
     refresh();
+    // Desktop: a browser sign-in was under way when the game closed. Keep waiting for it.
+    const resumed = client.resumeBrowserSignIn();
+    if (resumed) {
+      waitPanel(resumed);
+      return;
+    }
     // The player just declined or failed sign-in: don't ask again in the same breath.
     if (r.status !== 'error') note();
   }
@@ -293,10 +419,13 @@ export function createStormwatchUi(deps: StormwatchUiDeps): StormwatchUi {
           const unlink = button(
             SW_COPY.unlink,
             () => {
-              void client.unlink().then(() => {
-                toast(SW_COPY.unlinkedToast, 'info', 6000);
-                refresh();
-              });
+              void client.unlink().then(
+                () => {
+                  toast(SW_COPY.unlinkedToast, 'info', 6000);
+                  refresh();
+                },
+                () => toast(SW_COPY.unlinkError, 'warn', 7000),
+              );
             },
             { className: 'lr-sw-unlink' },
           );

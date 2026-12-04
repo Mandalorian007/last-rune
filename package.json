@@ -28,8 +28,8 @@
     "social": "playwright test -c scripts/cover/playwright.config.ts"
   },
   "dependencies": {
-    "@thunderclap-engine/engine": "^2.0.4",
-    "@thunderclap-engine/host-electron": "^0.3.1"
+    "@thunderclap-engine/engine": "^2.2.0",
+    "@thunderclap-engine/host-electron": "^0.4.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
@@ -50,7 +50,8 @@
       "productName": "The Last Rune",
       "appId": "com.thunderclap.lastrune",
       "icon": "build/desktop/icon.png",
-      "prePackage": "node scripts/desktop/icon.mjs"
+      "prePackage": "node scripts/desktop/icon.mjs && node scripts/desktop/connect.mjs --check",
+      "connect": []
     }
   },
   "packageManager": "pnpm@10.27.0",

@@ -363,7 +363,7 @@ export function createGameCtx(engine: LastRuneEngine, scenes: SceneFactories): G
       return make(...a);
     };
   // Stormwatch (D-055): the flow reports facts through it; with no hub set it is a no-op.
-  const swClient = createStormwatchClient();
+  const swClient = createStormwatchClient(host);
   const flow = new GameFlow<GameScene>(
     stack,
     save,

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Import-boundary check (D-041, D-052). Run by `pnpm check`.
 //
-// The engine and the desktop shell are npm packages (@thunderclap-engine/engine,
-// @thunderclap-engine/host-electron). Every code file of this repo (game, tests, scripts, tools,
+// The engine and the desktop shell are npm packages
+// (@thunderclap-engine/engine, @thunderclap-engine/host-electron; the Stormwatch client is the engine entry
+// @thunderclap-engine/engine/stormwatch, E-046). Every code file of this repo (game, tests, scripts, tools,
 // root configs):
 //   1. reaches each package only through its public entry points: `<pkg>` or `<pkg>/<subpath>`
 //      where <subpath> is a key of the installed package's package.json "exports". No deep

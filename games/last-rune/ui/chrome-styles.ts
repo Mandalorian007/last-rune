@@ -84,6 +84,11 @@ ${C} .lr-settings .lr-sw-settings .lr-sw-unlink-note { font-size: 11.5px; }
 ${C} .tc-toast { font-size: 13.5px; line-height: 1.3; padding: 8px 12px; }
 ${C} .lr-sw-toast { gap: 8px; }
 ${C} .lr-sw-toast .tc-button { min-height: 32px; font-size: 12.5px; padding: 0 10px; }
+${C} .lr-sw-wait .lr-sw-wait-title { font-size: 16px; }
+${C} .lr-sw-wait .lr-sw-wait-hint { font-size: 13.5px; margin-top: 6px; }
+${C} .lr-sw-wait .lr-sw-wait-close { font-size: 13.5px; margin-top: 4px; }
+${C} .lr-sw-wait-dots { gap: 6px; margin-bottom: 10px; }
+${C} .lr-sw-wait-dots i { width: 8px; height: 8px; }
 /* Phones on their side, title: toasts under the subtitle, not over the name (styles.ts), and
    narrow enough to wrap short of the menu's lane on the right (it starts at about 70%). */
 .tc-overlay[data-units="css"][data-form-factor="phone-landscape"]:not(#lr-none):has(.lr-title-screen):not(:has([data-layer="panels"] > *)) > [data-layer="toasts"] .tc-toasts { top: calc(40% - 20px); max-width: 38%; }
