@@ -12,7 +12,7 @@ import { PREVIEW_URL } from './helpers';
 // On WebKit (the iPad's engine) with an iPad viewport, on the preview build: the hub refused
 // (network error), failing CORS, or answering 500, for a guest and for a linked player, plus
 // injected noise the way an iOS browser adds it. The title comes up and no crash card shows.
-// A real game error still shows the card (hardening.spec.ts).
+// A game error that keeps coming still shows the card (hardening.spec.ts).
 
 test.setTimeout(120_000);
 
@@ -114,6 +114,42 @@ test('WebKit iPad: injected content-script noise with the hub down: no crash car
   const { context, page } = await open('abort', { linked: true, noise: true });
   try {
     await expectNoCard(page);
+  } finally {
+    await context.close();
+  }
+});
+
+// Bug 2026-12-04: after the filter above, the card still showed on the iPad. What reached it was
+// a one-off throw that ran through the game's own frames (the stack is ours), from which the game
+// recovered: Keep playing went on into a game that played fine. One such error is logged; the card
+// waits until they keep coming (error-gate.ts). Here the game's frame throws once while the title
+// is up, on WebKit iPad with the hub down: no card, and the title keeps taking taps.
+test('WebKit iPad: one game error on the title plays on, no crash card', async () => {
+  const { context, page } = await open('abort', { linked: true });
+  try {
+    const warnings: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'warning' && m.text().startsWith('[crash]')) warnings.push(m.text());
+    });
+    await page.goto(PREVIEW_URL);
+    const gpu = await page.evaluate(() => 'gpu' in navigator);
+    test.skip(!gpu, 'this WebKit build has no WebGPU');
+    await expect(page.locator('.lr-title-menu').first()).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      const real = performance.now.bind(performance);
+      let once = true;
+      performance.now = () => {
+        if (once) {
+          once = false;
+          throw new Error('test: one-off fault');
+        }
+        return real();
+      };
+    });
+    await expect.poll(() => warnings.some((w) => w.includes('game error'))).toBe(true);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('.engine-msg')).toHaveCount(0);
+    await expect(page.locator('.lr-title-menu').first()).toBeVisible();
   } finally {
     await context.close();
   }
