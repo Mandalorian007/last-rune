@@ -1,4 +1,6 @@
 /// <reference types="@webgpu/types" />
+
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { expect, test } from './fixtures';
 import { trackProblems } from './helpers';
 import { DEV_URL } from './ports';
@@ -34,7 +36,13 @@ test('the ending plays to the end card with the ThunderClap Gaming and Ko-fi lin
   const offsite: string[] = [];
   page.on('request', (r) => {
     const u = new URL(r.url());
-    if (u.protocol.startsWith('http') && !['127.0.0.1', 'localhost'].includes(u.hostname)) {
+    // The Stormwatch hub is the one server the game talks to (stubbed by fixtures.ts).
+    const hub = STORMWATCH_HUB_URL === null ? null : new URL(STORMWATCH_HUB_URL).origin;
+    if (
+      u.protocol.startsWith('http') &&
+      !['127.0.0.1', 'localhost'].includes(u.hostname) &&
+      u.origin !== hub
+    ) {
       offsite.push(r.url());
     }
   });

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { puzzleFor } from '../../games/last-rune/content/puzzles';
 import { isRotational, type Placement } from '../../games/last-rune/rules';
 import { GEM_KINDS } from '../../games/last-rune/rules/types';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { cursorKeys } from './altar-keys';
 import { expect, type Page, test } from './fixtures';
 import {
@@ -315,8 +316,12 @@ test('under /last-rune/ every asset resolves and no request leaves the sub-path'
     expect(href.startsWith(SUB), href).toBe(true);
     expect((await page.request.get(href)).status(), href).toBe(200);
   }
-  // Zero external requests, and nothing reached for the server root: all of it is ours.
-  const stray = requests.filter((u) => !u.startsWith(SUB) && !/^(data|blob):/.test(u));
+  // No external request but the Stormwatch hub (stubbed by fixtures.ts), and nothing reached for
+  // the server root: all of it is ours.
+  const hub = STORMWATCH_HUB_URL === null ? null : new URL(STORMWATCH_HUB_URL).origin;
+  const stray = requests.filter(
+    (u) => !u.startsWith(SUB) && !/^(data|blob):/.test(u) && new URL(u).origin !== hub,
+  );
   expect(stray).toEqual([]);
   expect(requests.length).toBeGreaterThanOrEqual(2); // the page and its one bundle
   expect(problems).toEqual([]);

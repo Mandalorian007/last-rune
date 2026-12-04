@@ -6,12 +6,54 @@
  * and the production preview is silent. Dev pages still warn, so a `[layout]` warning seen
  * mid-test fails it too. Specs import `test` and `expect` from this file instead of
  * '@playwright/test'.
+ *
+ * Also automatic: no test ever reaches the live Stormwatch hub. With `STORMWATCH_HUB_URL` set
+ * (1.3), every page would send events to it, so its origin is answered here by a quiet stub:
+ * events accepted, no grants, nothing pending. Specs that test Stormwatch use `?sw=fake` or their
+ * own `page.route`, which runs before this context-level one.
  */
-import { test as base } from '@playwright/test';
+import { type BrowserContext, test as base } from '@playwright/test';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 
 export * from '@playwright/test';
 
-export const test = base.extend<{ layoutWarnings: string[] }>({
+async function stubHub(context: BrowserContext) {
+  if (STORMWATCH_HUB_URL === null) return;
+  const origin = new URL(STORMWATCH_HUB_URL).origin;
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+  };
+  await context.route(
+    (url) => url.origin === origin,
+    async (route) => {
+      const req = route.request();
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      const path = new URL(req.url()).pathname;
+      let body: unknown = {};
+      if (path === '/v1/events') {
+        const events = (req.postDataJSON() as { events?: { event_id: string }[] })?.events ?? [];
+        body = {
+          results: events.map((e) => ({ event_id: e.event_id, status: 'accepted' })),
+          grants: [],
+        };
+      } else if (path.endsWith('/pending')) {
+        body = { grants: [] };
+      }
+      return route.fulfill({ status: 200, headers: cors, json: body });
+    },
+  );
+}
+
+export const test = base.extend<{ layoutWarnings: string[]; noLiveHub: undefined }>({
+  noLiveHub: [
+    async ({ context }, use) => {
+      await stubHub(context);
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   layoutWarnings: [
     async ({ context }, use) => {
       const seen: string[] = [];

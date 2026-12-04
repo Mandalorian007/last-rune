@@ -1,4 +1,5 @@
 import { MACHINE_IDS } from '../../games/last-rune/rules/types';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { expect, type Page, test } from './fixtures';
 import { DEV_URL, PREVIEW_URL, trackProblems, waitFrames } from './helpers';
 import { SHORT_PHONE } from './phones';
@@ -727,21 +728,29 @@ for (const d of DEVICES) {
   });
 }
 
-test('shipped default (no hub, preview build): no Stormwatch controls and no off-origin request', async ({
+test('production build: the real client on the hub, never the fake, and no other off-origin request', async ({
   page,
 }) => {
   const origin = new URL(PREVIEW_URL).origin;
+  const hub = STORMWATCH_HUB_URL === null ? null : new URL(STORMWATCH_HUB_URL).origin;
   const off: string[] = [];
   page.on('request', (r) => {
     const u = r.url();
-    if (!/^(data|blob):/.test(u) && new URL(u).origin !== origin) off.push(u);
+    const o = /^(data|blob):/.test(u) ? origin : new URL(u).origin;
+    if (o !== origin && o !== hub) off.push(u);
   });
   // Even asked for the fake: production builds don't contain it.
-  await page.goto(`${PREVIEW_URL}/?sw=fake&sw_pending=1#sw_session=x`);
+  await page.goto(`${PREVIEW_URL}/?sw=fake&sw_linked=1`);
   await expect(page.locator('[data-action="settings"]').first()).toBeVisible({ timeout: 30_000 });
   await page.locator('[data-action="settings"]').first().click();
   await expect(page.locator('.lr-settings')).toBeVisible();
-  await expect(page.locator('.lr-sw-settings, .lr-sw-link, .lr-end-sw')).toHaveCount(0);
+  if (hub === null) {
+    await expect(page.locator('.lr-sw-settings, .lr-sw-link, .lr-end-sw')).toHaveCount(0);
+  } else {
+    // The real client: offers Link Discord, and isn't the fake's linked "Tinker".
+    await expect(page.locator('.lr-sw-settings')).toBeVisible();
+    await expect(page.locator('.lr-sw-settings')).not.toContainText('Tinker');
+  }
   await expect(page.locator('.tc-toast')).toHaveCount(0);
   expect(off).toEqual([]);
 });

@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DISCORD_INVITE_URL, KOFI_URL, LINK_COPY_TEXT } from '../../games/last-rune/content/ending';
+import { STORMWATCH_HUB_URL } from '../../games/last-rune/stormwatch/config';
 import { type BrowserContext, expect, type Page, test } from './fixtures';
 import { DEV_URL, trackProblems } from './helpers';
 
@@ -258,13 +259,15 @@ test.describe('Copy link', () => {
     await clickCopy(page, '[data-action="ending-coffee-copy"]');
     expect(await clipboardText(page)).toBe(KOFI_URL);
 
-    // Arrow keys walk the card: Back, then Join, its Copy, Ko-fi, its Copy.
+    // Arrow keys walk the card: Back, then Join, its Copy, Ko-fi, its Copy, and Link Discord when
+    // the build has a Stormwatch hub.
     await page.locator('.lr-end-back').focus();
     for (const sel of [
       'a.lr-end-join',
       '[data-action="ending-join-copy"]',
       'a.lr-end-coffee',
       '[data-action="ending-coffee-copy"]',
+      ...(STORMWATCH_HUB_URL === null ? [] : ['.lr-end-sw-link']),
       '.lr-end-back',
     ]) {
       await page.keyboard.press('ArrowDown');

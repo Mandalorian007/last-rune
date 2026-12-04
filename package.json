@@ -51,7 +51,9 @@
       "appId": "com.thunderclap.lastrune",
       "icon": "build/desktop/icon.png",
       "prePackage": "node scripts/desktop/icon.mjs && node scripts/desktop/connect.mjs --check",
-      "connect": []
+      "connect": [
+        "https://opulent-cat-636.convex.site"
+      ]
     }
   },
   "packageManager": "pnpm@10.27.0",
