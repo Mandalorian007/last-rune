@@ -417,7 +417,8 @@ test.describe('desktop app: sign-in in the system browser', () => {
     await startLink(page);
     await expect(panel(page)).toHaveAttribute('data-state', 'waiting');
     await expect(panel(page)).toContainText('This links by itself once you’re done.');
-    await expect(panel(page)).not.toContainText('close the browser');
+    // innerText: the line is in the DOM but `hidden`, and textContent would still read it.
+    await expect(panel(page)).not.toContainText('close the browser', { useInnerText: true });
     await expect(panel(page).locator('.lr-sw-wait-close')).toBeHidden();
     await finishInBrowser(page, { status: 'linked' });
     await expect(panel(page)).toHaveCount(0);
