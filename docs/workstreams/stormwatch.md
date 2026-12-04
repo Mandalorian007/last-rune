@@ -192,3 +192,9 @@ Main brought 44 px touch targets (`fix/touch-targets`) and the launch runbook do
    - Optionally `pnpm test:e2e:desktop`.
 5. Commit step 3's code. Then run `git add pnpm-lock.yaml && git commit -m "deps: lockfile for engine 2.1.0, host-electron 0.4.0, stormwatch 0.1.0"`, then merge.
 6. Turning the hub on is a separate step and needs a PM decision. Set `STORMWATCH_HUB_URL` in `config.ts`, then run `node scripts/desktop/connect.mjs` and commit the `package.json` change. The hub's manifest must list the web origin(s) as `return_to` and allow CORS from them.
+
+### Finished and merged (2026-12-03, integrator)
+
+- Engine 2.2.0 replaced the plan above: `@thunderclap-engine/stormwatch` never reached npm, and the client is the engine entry `@thunderclap-engine/engine/stormwatch` (E-046). The branch moved to engine `^2.2.0` and host-electron `^0.4.0`, dropped the stormwatch dependency, and the boundary check lost its package line (it reads entry points from the engine's exports map). The lockfile names registry tarballs only.
+- `real.test.ts`: engine 2.2's sign-in is a form POST, so the fake page has a document and the test checks the submitted form. `stormwatch.spec.ts`: the iOS-app case checks `innerText`, because the hidden close line is still in `textContent`.
+- Merged to `main` (4b5d681). Step 16 (59e6419): the hub URL is set, and `tests/e2e/fixtures.ts` stubs the hub origin for every test.

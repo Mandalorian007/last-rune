@@ -8,6 +8,8 @@ Until step 8, nothing a player sees changes: the shipped game has `STORMWATCH_HU
 
 ## A. User: publish the engine packages
 
+Done, superseded by E-046: `@thunderclap-engine/stormwatch` was never published (v2.1.0's publish stopped on it with a 404). The client became the engine entry `@thunderclap-engine/engine/stormwatch` in engine **2.2.0** (CI-published), with host-electron 0.4.0 unchanged. Steps 2, 3 and the stormwatch part of 5 no longer apply.
+
 Follow `thunderclap-engine/docs/release-2.1.0-checklist.md` (on engine `main`; background in `docs/releasing.md`, "One-time setup").
 
 1. **PM merges `chore/release-2.1.0`** to engine `main` and pushes; CI green on that push. Done 2026-12-03 (539c3d3), after `feat/stormwatch-form-post`. Pack and tag from the latest `main` only.
@@ -36,9 +38,9 @@ The player-facing check in §9.9 (Link Discord in the real game, the cloak card)
 
 ## C. PM: ship The Last Rune 1.3
 
-15. **Finish `ws/stormwatch-real`.** In its worktree, follow `docs/workstreams/stormwatch.md` → "Finish after publish" (on that branch): engine `^2.2.0` (the Stormwatch client is the engine entry `@thunderclap-engine/engine/stormwatch`, E-046; there is no separate stormwatch package) and host-electron `^0.4.0`, `pnpm install` (lockfile names registry tarballs only, no `file:`), wire up `BrowserSignIn.closesBrowser` (the "close the browser to come back" line), gates (`pnpm check`, `env -u NODE_ENV pnpm build`, the e2e suite), commit the lockfile, merge to `main`.
-16. **Point the game at the hub** (PM decision, logged): set `STORMWATCH_HUB_URL` in `games/last-rune/stormwatch/config.ts` to `https://opulent-cat-636.convex.site`, run `node scripts/desktop/connect.mjs` (writes `thunderclap.desktop.connect` in `package.json`; `connect.test.ts` in `pnpm check` fails if you skip it), commit both. The hub's `lastrune` manifest already allows `https://mandalorian007.github.io`; native origins such as `app://bundle` are always allowed for CORS.
-17. **Verify as a player** (`stormwatch/docs/deploy.md` §9.9): on the Pages build, Link Discord → approve → back in the game linked; finish a run over a minute → the "Cloak of the Last Rune" card in the levels channel, the cloak in the wardrobe, `/sw-games` lists the game. On the desktop build, Link Discord opens the system browser and links by itself.
+15. ✅ **Finish `ws/stormwatch-real`** (done 2026-12-03, merge 4b5d681; engine 2.2.0). In its worktree, follow `docs/workstreams/stormwatch.md` → "Finish after publish" (on that branch): engine `^2.2.0` (the Stormwatch client is the engine entry `@thunderclap-engine/engine/stormwatch`, E-046; there is no separate stormwatch package) and host-electron `^0.4.0`, `pnpm install` (lockfile names registry tarballs only, no `file:`), wire up `BrowserSignIn.closesBrowser` (the "close the browser to come back" line), gates (`pnpm check`, `env -u NODE_ENV pnpm build`, the e2e suite), commit the lockfile, merge to `main`.
+16. ✅ **Point the game at the hub** (done 2026-12-03, 59e6419; Pages redeployed) (PM decision, logged): set `STORMWATCH_HUB_URL` in `games/last-rune/stormwatch/config.ts` to `https://opulent-cat-636.convex.site`, run `node scripts/desktop/connect.mjs` (writes `thunderclap.desktop.connect` in `package.json`; `connect.test.ts` in `pnpm check` fails if you skip it), commit both. The hub's `lastrune` manifest already allows `https://mandalorian007.github.io`; native origins such as `app://bundle` are always allowed for CORS.
+17. ⏳ **Verify as a player** (waiting on the user) (`stormwatch/docs/deploy.md` §9.9): on the Pages build, Link Discord → approve → back in the game linked; finish a run over a minute → the "Cloak of the Last Rune" card in the levels channel, the cloak in the wardrobe, `/sw-games` lists the game. On the desktop build, Link Discord opens the system browser and links by itself.
 18. **Release 1.3.0:** bump `package.json` to `1.3.0`, `pnpm check` and `pnpm build` green, push `main` (Pages deploys), CI and Pages green, tag `v1.3.0`, and publish the GitHub Release with the notes in [release/v1.3.md](release/v1.3.md). Update STATUS and PLAN.
 
 ## Rollback and kill switch
