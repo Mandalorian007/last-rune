@@ -16,18 +16,25 @@ export function isStormwatchFailure(reason: unknown): boolean {
   const { name, message } = reason as { name?: unknown; message?: unknown };
   if (name === 'StormwatchError' || name === 'EventsTransportError') return true;
   return (
-    typeof message === 'string' && (message.startsWith('stormwatch:') || message.startsWith('events:'))
+    typeof message === 'string' &&
+    (message.startsWith('stormwatch:') || message.startsWith('events:'))
   );
 }
 
 /**
  * `CrashScreenOptions.isFatal`: never for Stormwatch; otherwise the engine's own choice, once the
- * game's own errors keep coming (`gate.hit()`; the engine logs each one it ignores).
+ * game's own errors keep coming (`gate.hit()`). Each of the game's own is logged with its count
+ * (`[crash] game error (1/3, playing on)`); the engine logs each one it ignores.
  */
 export function createIsFatal(gate: ErrorGate): (reason: unknown, info: CrashCheck) => boolean {
   return (reason, info) => {
-    if (isStormwatchFailure(reason)) return false;
-    return info.byDefault && gate.hit();
+    if (isStormwatchFailure(reason) || !info.byDefault) return false;
+    const fatal = gate.hit();
+    console.warn(
+      `[crash] game ${info.kind} (${gate.recent}/${gate.threshold}, ${fatal ? 'showing the card' : 'playing on'}):`,
+      reason,
+    );
+    return fatal;
   };
 }
 

@@ -28,7 +28,7 @@
     "social": "playwright test -c scripts/cover/playwright.config.ts"
   },
   "dependencies": {
-    "@thunderclap-engine/engine": "^2.2.0",
+    "@thunderclap-engine/engine": "^2.2.1",
     "@thunderclap-engine/host-electron": "^0.4.0"
   },
   "devDependencies": {

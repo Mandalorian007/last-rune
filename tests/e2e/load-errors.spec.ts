@@ -124,7 +124,10 @@ test('WebKit iPad: injected content-script noise with the hub down: no crash car
 // a one-off throw that ran through the game's own frames (the stack is ours), from which the game
 // recovered: Keep playing went on into a game that played fine. One such error is logged; the card
 // waits until they keep coming (error-gate.ts). Here the game's frame throws once while the title
-// is up, on WebKit iPad with the hub down: no card, and the title keeps taking taps.
+// is up, on WebKit iPad with the hub down: no card, and the title keeps taking taps. The throw
+// comes from this test's injected clock, so WebKit names no game file for it and the engine
+// filter (2.2.1) already logs it as not the game's own; a real one from the game's bundle is
+// logged as `game error (1/3, playing on)` (stormwatch/fatal.ts). Either way: logged, no card.
 test('WebKit iPad: one game error on the title plays on, no crash card', async () => {
   const { context, page } = await open('abort', { linked: true });
   try {
@@ -147,7 +150,7 @@ test('WebKit iPad: one game error on the title plays on, no crash card', async (
         return real();
       };
     });
-    await expect.poll(() => warnings.some((w) => w.includes('game error'))).toBe(true);
+    await expect.poll(() => warnings.some((w) => w.includes('test: one-off fault'))).toBe(true);
     await page.waitForTimeout(1500);
     await expect(page.locator('.engine-msg')).toHaveCount(0);
     await expect(page.locator('.lr-title-menu').first()).toBeVisible();
