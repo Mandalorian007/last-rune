@@ -7,7 +7,8 @@ import { PREVIEW_URL } from './helpers';
 // it back; Keep playing played on fine) once the Stormwatch hub was switched on. WebKit rejects a
 // failed fetch with a stackless `TypeError: Load failed`, and browser-injected scripts (Brave's
 // Shields wrap fetch in the page) throw from `user-script:` frames; the engine's crash filter
-// took both for the game's own. Background work must never show the card (crash-guard.ts).
+// took both for the game's own. Background work must never show the card (engine 2.2.1 filter,
+// plus stormwatch/fatal.ts).
 //
 // On WebKit (the iPad's engine) with an iPad viewport, on the preview build: the hub refused
 // (network error), failing CORS, or answering 500, for a guest and for a linked player, plus
